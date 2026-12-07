@@ -1,0 +1,6 @@
+cache/
+dist/
+*.takspak
+*.key
+*.pem
+*.tmp.*

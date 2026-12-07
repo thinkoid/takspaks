@@ -1,0 +1,22 @@
+# Official 2025 North Carolina D-400 Schedule S Web-Fill field mapping table.
+# Source PDF: https://www.ncdor.gov/2025-d-400-schedule-s-web-fill-version/open
+# Verified against PDF metadata: ModDate 2025-10-06, AES-256 (V=5, R=6, empty user password),
+# pure AcroForm with instruction cover on PDF page 1 and Schedule S pages on PDF pages 2-3.
+
+form_map "D-400 Schedule S" {
+    jurisdiction nc;
+    tax_year 2025;
+    template_sha256 "69f5c9f6f4b84a875855a5136d68dbed7face370c26df533c0938210df79bc01";
+
+    # Header fields (shared across PDF pages 2 and 3)
+    fact taxpayer.last_name => "y_d400wf_lname2_PG2" format upper;
+    fact taxpayer.ssn       => "y_d400schswf_ssn";
+
+    # Part A — Additions to Federal Adjusted Gross Income (PDF page 2)
+    line "1"  => "y_d400schswf_li1_good"  format whole_dollars_plain omit_zero;
+    line "16" => "y_d400schswf_li16_good" format whole_dollars_plain omit_zero;
+
+    # Part B — Deductions From Federal Adjusted Gross Income (PDF pages 2-3)
+    line "18" => "y_d400schswf_li18_good" format whole_dollars_plain omit_zero;
+    line "41" => "y_d400schswf_li41_good" format whole_dollars_plain omit_zero;
+}

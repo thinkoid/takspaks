@@ -1,0 +1,29 @@
+# Synthetic fixture: Single with prior-year short-term and long-term capital
+# loss carryovers, -$3,000 Schedule D deduction cap, and $0 federal tax floor.
+
+tax_year 2025;
+
+record taxpayer {
+    status = single;
+    dob    = 1992-08-20;
+}
+
+record prior_year {
+    short_term_cap_loss_carryover = $5_000.00;
+    long_term_cap_loss_carryover  = $4_000.00;
+}
+
+document w2 {
+    employer     = "Example Bakery Co";
+    wages        = $16_000.00;
+    fed_withheld = $500.00;
+    nc_withheld  = $200.00;
+}
+
+document f1099_b {
+    description = "Long-term gain offset by carryover";
+    acquired    = 2023-01-10;
+    sold        = 2025-02-01;
+    proceeds    = $6_000.00;
+    cost_basis  = $5_000.00;
+}

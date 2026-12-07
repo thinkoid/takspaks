@@ -1,0 +1,15 @@
+# Official 2025 IRS Schedule 2 (Form 1040) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f1040s2--2025.pdf
+# Verified against PDF metadata: Title "2025 Schedule 2 (Form 1040)", Created 2026-01-02 (Cat. No. 71478U).
+
+form_map "Schedule 2" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "64d867b683334cfc533993e37ccb0d143449ec29428a78206be2e4de333941e8";
+
+    fact taxpayer.ssn => "form1[0].Page1[0].f1_02[0]";
+
+    # Part II — Other Taxes (NIIT from Form 8960 -> Form 1040, line 23)
+    line "12" => "form1[0].Page1[0].f1_23[0]" format whole_dollars omit_zero;
+    line "21" => "form1[0].Page2[0].f2_24[0]" format whole_dollars omit_zero;
+}

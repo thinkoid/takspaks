@@ -1,0 +1,27 @@
+# Official 2025 IRS Form 8960 (Net Investment Income Tax) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f8960--2025.pdf
+# Verified against PDF metadata: Title "2025 Form 8960", Created 2026-01-07 (Cat. No. 59474M).
+
+form_map "8960" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "9b323b7166b5845a776f781b8c82eef94ccd998354e88fc33a1051c3b3789731";
+    active_when rule niit_required;
+
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_2[0]";
+
+    # Part I — Investment Income
+    line "1"  => "topmostSubform[0].Page1[0].f1_3[0]"  format whole_dollars omit_zero;
+    line "2"  => "topmostSubform[0].Page1[0].f1_4[0]"  format whole_dollars omit_zero;
+    line "5a" => "topmostSubform[0].Page1[0].f1_9[0]"  format whole_dollars_parens omit_zero;
+    line "5d" => "topmostSubform[0].Page1[0].f1_12[0]" format whole_dollars_parens omit_zero;
+    line "8"  => "topmostSubform[0].Page1[0].f1_15[0]" format whole_dollars;
+
+    # Part III — Tax Computation (Individuals)
+    line "12" => "topmostSubform[0].Page1[0].f1_22[0]" format whole_dollars;
+    line "13" => "topmostSubform[0].Page1[0].f1_23[0]" format whole_dollars;
+    line "14" => "topmostSubform[0].Page1[0].f1_24[0]" format whole_dollars;
+    line "15" => "topmostSubform[0].Page1[0].f1_25[0]" format whole_dollars;
+    line "16" => "topmostSubform[0].Page1[0].f1_26[0]" format whole_dollars;
+    line "17" => "topmostSubform[0].Page1[0].f1_27[0]" format whole_dollars;
+}

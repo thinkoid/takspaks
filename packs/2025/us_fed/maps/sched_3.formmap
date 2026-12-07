@@ -1,0 +1,15 @@
+# Official 2025 IRS Schedule 3 (Form 1040) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f1040s3--2025.pdf
+# Verified against PDF metadata: Title "2025 Schedule 3 (Form 1040)", Created 2026-01-02 (Cat. No. 71480G).
+
+form_map "Schedule 3" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "008cfd3fe3ebd0860452069b90fd0a3d53dda6dd8a5d870278370aa899a63f82";
+
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_02[0]";
+
+    # Part I — Nonrefundable Credits (Direct Foreign Tax Credit -> Form 1040, line 20)
+    line "1" => "topmostSubform[0].Page1[0].f1_03[0]" format whole_dollars omit_zero;
+    line "8" => "topmostSubform[0].Page1[0].f1_25[0]" format whole_dollars omit_zero;
+}

@@ -1,0 +1,84 @@
+# Official 2025 IRS Form 8949 field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f8949--2025.pdf
+# Verified against PDF metadata: Title "2025 Form 8949", Created 2025-12-11 (Cat. No. 37768Z).
+# Each page holds 11 transaction rows; >11 lots or separate reporting categories
+# (Boxes A & B on Part I, Boxes D & E on Part II) automatically clone and stamp
+# separate pages with per-page totals and category checkboxes.
+
+form_map "8949" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "274513891e4e281d11e14286f14b9df724c24b6030fca0f0681da64fb2e7f525";
+
+    # Part I — Short-Term Transactions, Box A (1099-B basis reported to IRS)
+    table f1099_b where short_term and basis_reported == true {
+        rows 11;
+        check_nonempty "topmostSubform[0].Page1[0].c1_1[0]" on "/1";
+        col description                        => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{03:8}[0]";
+        col acquired                           => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{04:8}[0]" format mm_dd_yyyy;
+        col sold                               => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{05:8}[0]" format mm_dd_yyyy;
+        col proceeds                           => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{06:8}[0]" format whole_dollars;
+        col cost_basis                         => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{07:8}[0]" format whole_dollars;
+        col adjustment_code                    => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{08:8}[0]" format upper;
+        col adjustment                         => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{09:8}[0]" format whole_dollars_parens omit_zero;
+        col proceeds - cost_basis + adjustment => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{10:8}[0]" format whole_dollars_parens;
+        total proceeds                         => "topmostSubform[0].Page1[0].f1_91[0]" format whole_dollars;
+        total cost_basis                       => "topmostSubform[0].Page1[0].f1_92[0]" format whole_dollars;
+        total adjustment                       => "topmostSubform[0].Page1[0].f1_94[0]" format whole_dollars_parens omit_zero;
+        total proceeds - cost_basis + adjustment => "topmostSubform[0].Page1[0].f1_95[0]" format whole_dollars_parens;
+    }
+
+    # Part I — Short-Term Transactions, Box B (1099-B basis NOT reported to IRS)
+    table f1099_b where short_term and basis_reported == false {
+        rows 11;
+        check_nonempty "topmostSubform[0].Page1[0].c1_1[1]" on "/2";
+        col description                        => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{03:8}[0]";
+        col acquired                           => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{04:8}[0]" format mm_dd_yyyy;
+        col sold                               => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{05:8}[0]" format mm_dd_yyyy;
+        col proceeds                           => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{06:8}[0]" format whole_dollars;
+        col cost_basis                         => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{07:8}[0]" format whole_dollars;
+        col adjustment_code                    => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{08:8}[0]" format upper;
+        col adjustment                         => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{09:8}[0]" format whole_dollars_parens omit_zero;
+        col proceeds - cost_basis + adjustment => "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row{row}[0].f1_{10:8}[0]" format whole_dollars_parens;
+        total proceeds                         => "topmostSubform[0].Page1[0].f1_91[0]" format whole_dollars;
+        total cost_basis                       => "topmostSubform[0].Page1[0].f1_92[0]" format whole_dollars;
+        total adjustment                       => "topmostSubform[0].Page1[0].f1_94[0]" format whole_dollars_parens omit_zero;
+        total proceeds - cost_basis + adjustment => "topmostSubform[0].Page1[0].f1_95[0]" format whole_dollars_parens;
+    }
+
+    # Part II — Long-Term Transactions, Box D (1099-B basis reported to IRS)
+    table f1099_b where long_term and basis_reported == true {
+        rows 11;
+        check_nonempty "topmostSubform[0].Page2[0].c2_1[0]" on "/1";
+        col description                        => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{03:8}[0]";
+        col acquired                           => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{04:8}[0]" format mm_dd_yyyy;
+        col sold                               => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{05:8}[0]" format mm_dd_yyyy;
+        col proceeds                           => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{06:8}[0]" format whole_dollars;
+        col cost_basis                         => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{07:8}[0]" format whole_dollars;
+        col adjustment_code                    => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{08:8}[0]" format upper;
+        col adjustment                         => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{09:8}[0]" format whole_dollars_parens omit_zero;
+        col proceeds - cost_basis + adjustment => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{10:8}[0]" format whole_dollars_parens;
+        total proceeds                         => "topmostSubform[0].Page2[0].f2_91[0]" format whole_dollars;
+        total cost_basis                       => "topmostSubform[0].Page2[0].f2_92[0]" format whole_dollars;
+        total adjustment                       => "topmostSubform[0].Page2[0].f2_94[0]" format whole_dollars_parens omit_zero;
+        total proceeds - cost_basis + adjustment => "topmostSubform[0].Page2[0].f2_95[0]" format whole_dollars_parens;
+    }
+
+    # Part II — Long-Term Transactions, Box E (1099-B basis NOT reported to IRS)
+    table f1099_b where long_term and basis_reported == false {
+        rows 11;
+        check_nonempty "topmostSubform[0].Page2[0].c2_1[1]" on "/2";
+        col description                        => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{03:8}[0]";
+        col acquired                           => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{04:8}[0]" format mm_dd_yyyy;
+        col sold                               => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{05:8}[0]" format mm_dd_yyyy;
+        col proceeds                           => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{06:8}[0]" format whole_dollars;
+        col cost_basis                         => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{07:8}[0]" format whole_dollars;
+        col adjustment_code                    => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{08:8}[0]" format upper;
+        col adjustment                         => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{09:8}[0]" format whole_dollars_parens omit_zero;
+        col proceeds - cost_basis + adjustment => "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row{row}[0].f2_{10:8}[0]" format whole_dollars_parens;
+        total proceeds                         => "topmostSubform[0].Page2[0].f2_91[0]" format whole_dollars;
+        total cost_basis                       => "topmostSubform[0].Page2[0].f2_92[0]" format whole_dollars;
+        total adjustment                       => "topmostSubform[0].Page2[0].f2_94[0]" format whole_dollars_parens omit_zero;
+        total proceeds - cost_basis + adjustment => "topmostSubform[0].Page2[0].f2_95[0]" format whole_dollars_parens;
+    }
+}

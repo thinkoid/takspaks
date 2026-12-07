@@ -1,0 +1,99 @@
+# Shared domain fact schema for US individual federal and state returns.
+# Contains domain records only — never form line numbers.
+
+enum filing_status {
+    single,
+    mfj,
+    mfs,
+    hoh,
+    qss,
+}
+
+enum payment_jurisdiction {
+    federal,
+    nc,
+}
+
+required record taxpayer {
+    required status                : filing_status;
+    required dob                   : date;
+    optional first_name            : string;
+    optional middle_initial        : string;
+    optional last_name             : string;
+    optional ssn                   : string;
+    optional address               : string;
+    optional apt                   : string;
+    optional city                  : string;
+    optional state                 : string;
+    optional zip                   : string;
+    optional nc_county             : string;
+    optional nc_full_year_resident : bool default true;
+    optional digital_assets        : bool default false;
+    optional blind                 : bool default false;
+    optional mfs_spouse_itemizes   : bool default false;
+    optional foreign_account       : bool default false;
+    optional fbar_required         : bool default false;
+    optional foreign_account_countries : string;
+    optional foreign_trust         : bool default false;
+}
+
+optional record spouse {
+    required dob                   : date;
+    optional first_name            : string;
+    optional middle_initial        : string;
+    optional last_name             : string;
+    optional ssn                   : string;
+    optional nc_full_year_resident : bool default true;
+    optional blind                 : bool default false;
+}
+
+# Prior-year carryovers enter as explicit user facts rather than cross-year
+# rule inheritance. Carryover amounts are positive magnitudes.
+optional record prior_year {
+    optional short_term_cap_loss_carryover : money default $0.00;
+    optional long_term_cap_loss_carryover  : money default $0.00;
+}
+
+document w2 {
+    required employer     : string;
+    required wages        : money;
+    required fed_withheld : money;
+    optional nc_withheld  : money default $0.00;
+}
+
+document f1099_int {
+    required payer                 : string;
+    required taxable_interest      : money;
+    optional tax_exempt_interest   : money default $0.00;
+    optional us_treasury_interest  : money default $0.00;
+    optional non_nc_muni_interest  : money default $0.00;
+    optional fed_withheld          : money default $0.00;
+    optional nc_withheld           : money default $0.00;
+}
+
+document f1099_div {
+    required payer               : string;
+    required ordinary_dividends  : money;
+    optional qualified_dividends : money default $0.00;
+    optional cap_gain_dist       : money default $0.00;
+    optional foreign_tax_paid    : money default $0.00;
+    optional fed_withheld        : money default $0.00;
+    optional nc_withheld         : money default $0.00;
+}
+
+document f1099_b {
+    required description     : string;
+    required acquired        : date;
+    required sold            : date;
+    required proceeds        : money;
+    required cost_basis      : money;
+    optional basis_reported  : bool default true;
+    optional adjustment_code : string;
+    optional adjustment      : money default $0.00;
+}
+
+document estimated_payment {
+    required authority : payment_jurisdiction;
+    required paid_on   : date;
+    required amount    : money;
+}

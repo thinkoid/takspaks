@@ -1,0 +1,52 @@
+# Official 2025 IRS Schedule D (Form 1040) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f1040sd--2025.pdf
+# Verified against PDF metadata: Title "2025 Schedule D (Form 1040)", Created 2025-12-17 (Cat. No. 11338H).
+# All 1099-B lots are itemized on Form 8949 (Boxes A/B/D/E), so totals flow onto
+# Schedule D lines 1b, 2, 8b, and 9 (leaving 1a/8a blank per IRS instructions).
+# Lines 6, 14, and 21 have pre-printed parentheses around the field box, so
+# those lines take positive loss magnitudes via whole_dollars omit_zero.
+
+form_map "Schedule D" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "90564c8b7e49280363612639b804d113ebedb516c2e87c70649f29c844da1d2e";
+
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_2[0]";
+
+    # Part I — Short-Term Capital Gains and Losses (Page 1)
+    line "1b_d" => "topmostSubform[0].Page1[0].Table_PartI[0].Row1b[0].f1_7[0]"  format whole_dollars omit_zero;
+    line "1b_e" => "topmostSubform[0].Page1[0].Table_PartI[0].Row1b[0].f1_8[0]"  format whole_dollars omit_zero;
+    line "1b_g" => "topmostSubform[0].Page1[0].Table_PartI[0].Row1b[0].f1_9[0]"  format whole_dollars_parens omit_zero;
+    line "1b_h" => "topmostSubform[0].Page1[0].Table_PartI[0].Row1b[0].f1_10[0]" format whole_dollars_parens omit_zero;
+    line "2_d"  => "topmostSubform[0].Page1[0].Table_PartI[0].Row2[0].f1_11[0]"  format whole_dollars omit_zero;
+    line "2_e"  => "topmostSubform[0].Page1[0].Table_PartI[0].Row2[0].f1_12[0]"  format whole_dollars omit_zero;
+    line "2_g"  => "topmostSubform[0].Page1[0].Table_PartI[0].Row2[0].f1_13[0]"  format whole_dollars_parens omit_zero;
+    line "2_h"  => "topmostSubform[0].Page1[0].Table_PartI[0].Row2[0].f1_14[0]"  format whole_dollars_parens omit_zero;
+    line "6"    => "topmostSubform[0].Page1[0].f1_21[0]" format whole_dollars omit_zero;
+    line "7"    => "topmostSubform[0].Page1[0].f1_22[0]" format whole_dollars_parens;
+
+    # Part II — Long-Term Capital Gains and Losses (Page 1)
+    line "8b_d" => "topmostSubform[0].Page1[0].Table_PartII[0].Row8b[0].f1_27[0]" format whole_dollars omit_zero;
+    line "8b_e" => "topmostSubform[0].Page1[0].Table_PartII[0].Row8b[0].f1_28[0]" format whole_dollars omit_zero;
+    line "8b_g" => "topmostSubform[0].Page1[0].Table_PartII[0].Row8b[0].f1_29[0]" format whole_dollars_parens omit_zero;
+    line "8b_h" => "topmostSubform[0].Page1[0].Table_PartII[0].Row8b[0].f1_30[0]" format whole_dollars_parens omit_zero;
+    line "9_d"  => "topmostSubform[0].Page1[0].Table_PartII[0].Row9[0].f1_31[0]"  format whole_dollars omit_zero;
+    line "9_e"  => "topmostSubform[0].Page1[0].Table_PartII[0].Row9[0].f1_32[0]"  format whole_dollars omit_zero;
+    line "9_g"  => "topmostSubform[0].Page1[0].Table_PartII[0].Row9[0].f1_33[0]"  format whole_dollars_parens omit_zero;
+    line "9_h"  => "topmostSubform[0].Page1[0].Table_PartII[0].Row9[0].f1_34[0]"  format whole_dollars_parens omit_zero;
+    line "13"   => "topmostSubform[0].Page1[0].f1_41[0]" format whole_dollars omit_zero;
+    line "14"   => "topmostSubform[0].Page1[0].f1_42[0]" format whole_dollars omit_zero;
+    line "15"   => "topmostSubform[0].Page1[0].f1_43[0]" format whole_dollars_parens;
+
+    # Part III — Summary (Page 2)
+    line "16"   => "topmostSubform[0].Page2[0].f2_1[0]" format whole_dollars_parens;
+
+    check rule sd_line17_yes => "topmostSubform[0].Page2[0].c2_1[0]" on "/1";
+    check rule sd_line17_no  => "topmostSubform[0].Page2[0].c2_1[1]" on "/2";
+    check rule sd_line20_yes => "topmostSubform[0].Page2[0].c2_2[0]" on "/1";
+
+    line "21"   => "topmostSubform[0].Page2[0].f2_4[0]" format whole_dollars omit_zero;
+
+    check rule sd_line22_yes => "topmostSubform[0].Page2[0].c2_3[0]" on "/1";
+    check rule sd_line22_no  => "topmostSubform[0].Page2[0].c2_3[1]" on "/2";
+}

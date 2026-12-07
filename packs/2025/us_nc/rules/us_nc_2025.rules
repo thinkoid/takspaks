@@ -1,0 +1,102 @@
+# Self-contained 2025 North Carolina Form D-400 rule snapshot.
+# Statutory sources:
+#   - NCDOR 2025 Form D-400 and D-401 Instructions
+#   - 2025 flat individual income tax rate: 4.25%
+#   - 2025 NC standard deduction: $12,750 (Single/MFS), $25,500 (MFJ/QSS),
+#     $19,125 (HOH); $0 for MFS if spouse itemizes. No 65+/blind add-on.
+
+jurisdiction nc;
+tax_year 2025;
+schema "us_individual.schema";
+import federal;
+
+const nc_flat_rate : rational = 0.0425;
+
+table nc_base_std_deduction (filing_status -> money) {
+    single => $12_750.00;
+    mfj    => $25_500.00;
+    mfs    => $12_750.00;
+    hoh    => $19_125.00;
+    qss    => $25_500.00;
+}
+
+rule fed_agi : money cite "NC D-400, line 6" =
+    round_dollar(federal.agi);
+
+rule nc_additions : money cite "NC D-400 Schedule S, Part A / line 7" =
+    round_dollar(sum(f1099_int, non_nc_muni_interest));
+
+rule nc_adjusted_gross_plus : money cite "NC D-400, line 8" =
+    fed_agi + nc_additions;
+
+rule nc_deductions : money cite "NC D-400 Schedule S, Part B / line 9" =
+    round_dollar(sum(f1099_int, us_treasury_interest));
+
+rule nc_standard_deduction : money cite "NC D-400, line 11" =
+    if taxpayer.status == filing_status.mfs and taxpayer.mfs_spouse_itemizes then
+        $0.00
+    else
+        lookup(nc_base_std_deduction, taxpayer.status);
+
+rule nc_uses_std_deduction : bool cite "NC D-400, line 11 standard deduction circle" =
+    nc_standard_deduction > $0.00;
+
+rule nc_total_deductions : money cite "NC D-400, line 12a" =
+    nc_deductions + nc_standard_deduction;
+
+rule nc_taxable_income : money cite "NC D-400, lines 12b and 14" =
+    max($0.00, nc_adjusted_gross_plus - nc_total_deductions);
+
+rule nc_tax : money cite "NC D-400, lines 15, 17, and 19" =
+    round_dollar(nc_taxable_income * nc_flat_rate);
+
+rule nc_withheld : money cite "NC D-400, line 20a" =
+    round_dollar(
+        sum(w2, nc_withheld)
+        + sum(f1099_int, nc_withheld)
+        + sum(f1099_div, nc_withheld)
+    );
+
+rule nc_estimated_payments : money cite "NC D-400, line 21a" =
+    round_dollar(
+        sum(estimated_payment where authority == payment_jurisdiction.nc,
+            amount)
+    );
+
+rule nc_total_payments : money cite "NC D-400, lines 23 and 25" =
+    nc_withheld + nc_estimated_payments;
+
+rule nc_tax_due : money cite "NC D-400, lines 26a and 27" =
+    max($0.00, nc_tax - nc_total_payments);
+
+rule nc_overpayment : money cite "NC D-400, lines 28 and 34" =
+    max($0.00, nc_total_payments - nc_tax);
+
+form "D-400" {
+    "6"   = fed_agi;
+    "7"   = nc_additions;
+    "8"   = nc_adjusted_gross_plus;
+    "9"   = nc_deductions;
+    "11"  = nc_standard_deduction;
+    "12a" = nc_total_deductions;
+    "12b" = nc_taxable_income;
+    "14"  = nc_taxable_income;
+    "15"  = nc_tax;
+    "17"  = nc_tax;
+    "19"  = nc_tax;
+    "20a" = nc_withheld;
+    "21a" = nc_estimated_payments;
+    "23"  = nc_total_payments;
+    "25"  = nc_total_payments;
+    "26a" = nc_tax_due;
+    "27"  = nc_tax_due;
+    "28"  = nc_overpayment;
+    "34"  = nc_overpayment;
+}
+
+form "D-400 Schedule S" {
+    "1"  = nc_additions;
+    "16" = nc_additions;
+    "18" = nc_deductions;
+    "41" = nc_deductions;
+}

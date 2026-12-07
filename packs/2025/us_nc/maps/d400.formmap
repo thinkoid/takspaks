@@ -1,0 +1,65 @@
+# Official 2025 North Carolina Form D-400 Web-Fill field mapping table.
+# Source PDF: https://www.ncdor.gov/2025-d-400-web-filled-version/open
+# Verified against PDF metadata: ModDate 2025-10-02, AES-256 (V=5, R=6, empty user password),
+# pure AcroForm with instruction cover sheet on PDF page 1 and form pages on PDF pages 2-3.
+# NCDOR filling instructions require plain whole dollars (no commas, minus sign for negatives).
+
+form_map "D-400" {
+    jurisdiction nc;
+    tax_year 2025;
+    template_sha256 "2bf6e0b44e628a05cc401d22f7cf6f8c7b39db529d345f4bcf7d93ccfe170d63";
+
+    # Taxpayer & spouse identity, address, and residency (PDF page 2 / Form page 1;
+    # y_d400wf_ssn1 also populates the Page 2 SSN header automatically)
+    fact taxpayer.ssn            => "y_d400wf_ssn1";
+    fact spouse.ssn              => "y_d400wf_ssn2";
+    fact taxpayer.first_name     => "y_d400wf_fname1" format upper;
+    fact taxpayer.middle_initial => "y_d400wf_mi1"    format upper;
+    fact taxpayer.last_name      => "y_d400wf_lname1" format upper;
+    fact spouse.first_name       => "y_d400wf_fname2" format upper;
+    fact spouse.middle_initial   => "y_d400wf_mi2"    format upper;
+    fact spouse.last_name        => "y_d400wf_lname2" format upper;
+    fact taxpayer.address        => "y_d400wf_add"    format upper;
+    fact taxpayer.apt            => "y_d400wf_apartment number" format upper;
+    fact taxpayer.city           => "y_d400wf_city"   format upper;
+    fact taxpayer.state          => "y_d400wf_state"  format upper;
+    fact taxpayer.zip            => "y_d400wf_zip";
+    fact taxpayer.nc_county      => "y_d400wf_county" format upper;
+    fact taxpayer.last_name      => "y_d400wf_lname2_PG2" format upper;
+
+    check fact taxpayer.nc_full_year_resident == true  => "y_d400wf_rs1yes" on "/Yes";
+    check fact taxpayer.nc_full_year_resident == false => "y_d400wf_rs1no"  on "/Yes";
+    check fact spouse.nc_full_year_resident == true    => "y_d400wf_rs2yes" on "/Yes";
+    check fact spouse.nc_full_year_resident == false   => "y_d400wf_rs2no"  on "/Yes";
+
+    # Filing status circles (PDF page 2 / Form page 1)
+    check fact taxpayer.status == single => "y_d400wf_fstat1" on "/Yes";
+    check fact taxpayer.status == mfj    => "y_d400wf_fstat2" on "/Yes";
+    check fact taxpayer.status == mfs    => "y_d400wf_fstat3" on "/Yes";
+    check fact taxpayer.status == hoh    => "y_d400wf_fstat4" on "/Yes";
+    check fact taxpayer.status == qss    => "y_d400wf_fstat5" on "/Yes";
+
+    # Form page 1 (PDF page 2)
+    check rule nc_uses_std_deduction => "y_d400wf_ncstandarddeduction" on "/Yes";
+    line "6"   => "y_d400wf_li6_good"       format whole_dollars_plain;
+    line "7"   => "y_d400wf_li7_good"       format whole_dollars_plain omit_zero;
+    line "8"   => "y_d400wf_li8_good"       format whole_dollars_plain;
+    line "9"   => "y_d400wf_li9_good"       format whole_dollars_plain omit_zero;
+    line "11"  => "y_d400wf_li11_page1_good" format whole_dollars_plain;
+    line "12a" => "y_d400wf_li12a_pg1_good" format whole_dollars_plain;
+    line "12b" => "y_d400wf_li12b_pg1_good" format whole_dollars_plain;
+    line "14"  => "y_d400wf_li14_pg1_good"  format whole_dollars_plain;
+    line "15"  => "y_d400wf_li15_pg1_good"  format whole_dollars_plain;
+
+    # Form page 2 (PDF page 3)
+    line "17"  => "y_d400wf_li17_pg2_good"  format whole_dollars_plain;
+    line "19"  => "y_d400wf_li19_pg2_good"  format whole_dollars_plain;
+    line "20a" => "y_d400wf_li20a_pg2_good" format whole_dollars_plain omit_zero;
+    line "21a" => "y_d400wf_li21a_pg2_good" format whole_dollars_plain omit_zero;
+    line "23"  => "y_d400wf_li23_pg2_good"  format whole_dollars_plain;
+    line "25"  => "y_d400wf_li25_pg2_good"  format whole_dollars_plain;
+    line "26a" => "y_d400wf_li26a_pg2_good" format whole_dollars_plain omit_zero;
+    line "27"  => "y_d400wf_li27_pg2_good"  format whole_dollars_plain omit_zero;
+    line "28"  => "y_d400wf_li28_pg2_good"  format whole_dollars_plain omit_zero;
+    line "34"  => "y_d400wf_li34_pg2_good"  format whole_dollars_plain omit_zero;
+}

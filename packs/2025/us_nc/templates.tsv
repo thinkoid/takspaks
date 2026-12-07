@@ -1,0 +1,8 @@
+# Official blank 2025 North Carolina PDF template manifest for takspaks.
+# Official agency PDFs are kept out of git; fetch and verify them with
+# ./tools/fetch-templates.sh.
+#
+# Format (tab-separated):
+# jurisdiction	form_id	filename	sha256	url
+nc	D-400	d400--2025.pdf	2bf6e0b44e628a05cc401d22f7cf6f8c7b39db529d345f4bcf7d93ccfe170d63	https://www.ncdor.gov/2025-d-400-web-filled-version/open
+nc	D-400 Schedule S	d400s--2025.pdf	69f5c9f6f4b84a875855a5136d68dbed7face370c26df533c0938210df79bc01	https://www.ncdor.gov/2025-d-400-schedule-s-web-fill-version/open

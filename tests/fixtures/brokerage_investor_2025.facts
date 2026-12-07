@@ -1,0 +1,104 @@
+# Synthetic 2025 Tier 1 fixture: Single NC brokerage investor exercising all 9
+# 2025 Federal + North Carolina forms:
+#   - Form 1040, Schedule B (> $1,500 interest/dividends + Part III),
+#     Schedule D + Form 8949 (Boxes A, B, D, E + wash-sale code W),
+#     Schedule 3 (direct Foreign Tax Credit <= $300), Form 8960 + Schedule 2 (NIIT),
+#     NC Form D-400 + D-400 Schedule S (non-NC muni addition + US Treasury deduction).
+# All personal identifiers are fictional (SSN uses the invalid 000 area range).
+
+tax_year 2025;
+
+record taxpayer {
+    status                = single;
+    dob                   = 1984-03-22;
+    first_name            = "Morgan";
+    middle_initial        = "K";
+    last_name             = "Vance";
+    ssn                   = "000-00-5678";
+    address               = "118 Cedar Ridge Rd";
+    city                  = "Durham";
+    state                 = "NC";
+    zip                   = "27701";
+    nc_county             = "Durham";
+    nc_full_year_resident = true;
+    digital_assets        = false;
+    foreign_account       = false;
+    foreign_trust         = false;
+}
+
+document w2 {
+    employer     = "Research Triangle Systems Inc";
+    wages        = $210_000.00;
+    fed_withheld = $40_000.00;
+    nc_withheld  = $9_500.00;
+}
+
+document f1099_int {
+    payer                = "Piedmont Credit Union";
+    taxable_interest     = $1_800.00;
+    us_treasury_interest = $600.00;
+}
+
+document f1099_int {
+    payer                = "Triangle Municipal Fund";
+    taxable_interest     = $400.00;
+    tax_exempt_interest  = $500.00;
+    non_nc_muni_interest = $500.00;
+}
+
+document f1099_div {
+    payer               = "Blue Ridge Index ETF";
+    ordinary_dividends  = $4_000.00;
+    qualified_dividends = $3_200.00;
+    cap_gain_dist       = $500.00;
+    foreign_tax_paid    = $180.00;
+}
+
+document f1099_div {
+    payer               = "Atlantic Global Equity";
+    ordinary_dividends  = $1_200.00;
+    qualified_dividends = $800.00;
+    foreign_tax_paid    = $95.00;
+}
+
+# Form 8949 Part I, Box A (short-term, basis reported, wash-sale adjustment)
+document f1099_b {
+    description     = "100 shs ACME Corp";
+    acquired        = 2025-01-10;
+    sold            = 2025-04-15;
+    proceeds        = $8_000.00;
+    cost_basis      = $9_500.00;
+    basis_reported  = true;
+    adjustment_code = "W";
+    adjustment      = $1_000.00;
+}
+
+# Form 8949 Part I, Box B (short-term, basis NOT reported)
+document f1099_b {
+    description    = "50 shs Beta Widgets";
+    acquired       = 2025-03-01;
+    sold           = 2025-09-01;
+    proceeds       = $6_000.00;
+    cost_basis     = $4_500.00;
+    basis_reported = false;
+}
+
+# Form 8949 Part II, Box D (long-term, basis reported)
+document f1099_b {
+    description    = "200 shs Carolina Tech";
+    acquired       = 2022-05-01;
+    sold           = 2025-06-15;
+    proceeds       = $25_000.00;
+    cost_basis     = $15_000.00;
+    basis_reported = true;
+}
+
+# Form 8949 Part II, Box E (long-term, basis NOT reported)
+document f1099_b {
+    description    = "75 shs Old Mill Founders";
+    acquired       = 2010-02-10;
+    sold           = 2025-10-01;
+    proceeds       = $12_000.00;
+    cost_basis     = $4_000.00;
+    basis_reported = false;
+}

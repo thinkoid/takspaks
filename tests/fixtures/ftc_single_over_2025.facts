@@ -1,0 +1,5 @@
+# Synthetic fail-fast case: Single filer with foreign tax paid > $300 cap (requires Form 1116).
+tax_year 2025;
+record taxpayer { status = single; dob = 1985-05-01; }
+document w2 { employer = "Acme"; wages = $90_000.00; fed_withheld = $10_000.00; }
+document f1099_div { payer = "Intl Fund"; ordinary_dividends = $2_000.00; foreign_tax_paid = $301.00; }

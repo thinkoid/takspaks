@@ -1,0 +1,28 @@
+# Synthetic 2025 example: Single North Carolina filer with one W-2.
+# All personal identifiers are fictional (SSN uses the invalid 000 area range).
+
+tax_year 2025;
+
+record taxpayer {
+    status                = single;
+    dob                   = 1988-06-15;
+    first_name            = "Jordan";
+    middle_initial        = "A";
+    last_name             = "Mercer";
+    ssn                   = "000-00-1234";
+    address               = "742 Pinecrest Way";
+    apt                   = "4B";
+    city                  = "Raleigh";
+    state                 = "NC";
+    zip                   = "27601";
+    nc_county             = "Wake";
+    nc_full_year_resident = true;
+    digital_assets        = false;
+}
+
+document w2 {
+    employer     = "Piedmont Precision Instruments LLC";
+    wages        = $85_000.00;
+    fed_withheld = $11_500.00;
+    nc_withheld  = $3_200.00;
+}

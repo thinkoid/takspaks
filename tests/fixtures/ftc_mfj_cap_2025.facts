@@ -1,0 +1,6 @@
+# Synthetic boundary case: MFJ filer at exact $600 direct Foreign Tax Credit cap.
+tax_year 2025;
+record taxpayer { status = mfj; dob = 1985-05-01; }
+record spouse { dob = 1986-07-01; }
+document w2 { employer = "Acme"; wages = $120_000.00; fed_withheld = $12_000.00; }
+document f1099_div { payer = "Intl Fund"; ordinary_dividends = $4_000.00; foreign_tax_paid = $600.00; }

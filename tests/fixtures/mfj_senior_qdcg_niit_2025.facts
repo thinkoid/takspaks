@@ -1,0 +1,57 @@
+# Synthetic fixture: MFJ senior (1 spouse 65+, 1 blind) with W-2, 1099-DIV
+# (qualified dividends + cap gain dist), mixed ST/LT 1099-B (including leap-day
+# acquisition), estimated payments, QDCG worksheet, and Form 8960 NIIT.
+
+tax_year 2025;
+
+record taxpayer {
+    status = mfj;
+    dob    = 1960-12-31;
+}
+
+record spouse {
+    dob   = 1965-03-01;
+    blind = true;
+}
+
+document w2 {
+    employer     = "Example Systems Inc";
+    wages        = $220_000.00;
+    fed_withheld = $40_000.00;
+    nc_withheld  = $10_000.00;
+}
+
+document f1099_div {
+    payer               = "Example Index Brokerage";
+    ordinary_dividends  = $18_000.00;
+    qualified_dividends = $15_000.00;
+    cap_gain_dist       = $2_000.00;
+}
+
+document f1099_b {
+    description = "Long-term leap-day lot";
+    acquired    = 2024-02-29;
+    sold        = 2025-03-01;
+    proceeds    = $50_000.00;
+    cost_basis  = $20_000.00;
+}
+
+document f1099_b {
+    description = "Short-term exact-anniversary lot";
+    acquired    = 2024-06-01;
+    sold        = 2025-06-01;
+    proceeds    = $12_000.00;
+    cost_basis  = $15_000.00;
+}
+
+document estimated_payment {
+    authority = federal;
+    paid_on   = 2025-09-15;
+    amount    = $5_000.00;
+}
+
+document estimated_payment {
+    authority = nc;
+    paid_on   = 2025-09-15;
+    amount    = $1_000.00;
+}

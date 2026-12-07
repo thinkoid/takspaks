@@ -1,0 +1,358 @@
+#!/bin/sh
+#
+# verify-packs.sh - Full validation and reconciliation suite for takspaks.
+#
+# Usage:
+#   ./tests/verify-packs.sh [--taks <path>] [--templates-dir <dir>]
+#
+# Options:
+#   --taks <path>           Path to taks CLI binary (default: ../taks/build/cli/taks)
+#   --templates-dir <dir>   Optional directory of cached 2025 PDFs for live pack build & fill checks
+#   -h, --help              Show this help
+
+###### Defaults and helpers
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+REPO_ROOT=$(CDPATH= cd -- "${SCRIPT_DIR}/.." && pwd)
+
+TAKS_BIN="${TAKS_BIN:-${REPO_ROOT}/../taks/build/cli/taks}"
+TEMPLATES_DIR=""
+
+usage() {
+    cat <<'EOF'
+Usage: verify-packs.sh [--taks <path>] [--templates-dir <dir>]
+
+Validate all jurisdiction packs, template manifests, golden tax reconciliations,
+and .takspak build/sign/verify tooling.
+
+Options:
+  --taks <path>           Path to taks CLI binary (default: ../taks/build/cli/taks)
+  --templates-dir <dir>   Optional dir of verified 2025 PDFs to also build/fill packs
+  -h, --help              Show this help
+EOF
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --taks)
+            if [ $# -lt 2 ]; then
+                printf 'verify-packs: --taks requires an argument\n' >&2
+                exit 2
+            fi
+            TAKS_BIN="$2"
+            shift 2
+            ;;
+        --templates-dir)
+            if [ $# -lt 2 ]; then
+                printf 'verify-packs: --templates-dir requires an argument\n' >&2
+                exit 2
+            fi
+            TEMPLATES_DIR="$2"
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            printf 'verify-packs: unknown option: %s\n' "$1" >&2
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [ ! -x "${TAKS_BIN}" ]; then
+    printf 'verify-packs: taks binary not executable: %s\n' "${TAKS_BIN}" >&2
+    exit 1
+fi
+
+WORK=$(mktemp -d)
+if [ $? -ne 0 ] || [ ! -d "${WORK}" ]; then
+    printf 'verify-packs: mktemp -d failed\n' >&2
+    exit 1
+fi
+
+cleanup() {
+    rm -rf -- "${WORK}"
+}
+trap cleanup EXIT INT TERM
+
+FAIL=0
+PASS=0
+
+pass() {
+    printf 'PASS    %s\n' "$1"
+    PASS=$((PASS + 1))
+}
+
+fail() {
+    printf 'FAIL    %s\n' "$1" >&2
+    FAIL=$((FAIL + 1))
+}
+
+SCHEMA_2025="${REPO_ROOT}/schemas/2025/us_individual.schema"
+FED_RULES="${REPO_ROOT}/packs/2025/us_fed/rules/us_fed_2025.rules"
+NC_RULES="${REPO_ROOT}/packs/2025/us_nc/rules/us_nc_2025.rules"
+
+###### 1. Static .formmap validation via taks --validate-map
+
+if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+        --rules "${FED_RULES}" --rules "${NC_RULES}" \
+        --validate-map "${REPO_ROOT}/packs/2025" > "${WORK}/val_maps.txt" 2>&1; then
+    if grep -q "Validated 9 form maps: OK" "${WORK}/val_maps.txt"; then
+        pass "static formmap validation (9 form maps)"
+    else
+        cat "${WORK}/val_maps.txt" >&2
+        fail "unexpected --validate-map summary"
+    fi
+else
+    cat "${WORK}/val_maps.txt" >&2
+    fail "taks --validate-map packs/2025 failed"
+fi
+
+###### 2. Manifest vs .formmap template_sha256 parity per pack
+
+TAB=$(printf '\t')
+for pack_dir in "${REPO_ROOT}"/packs/2025/*; do
+    pack_name=$(basename -- "${pack_dir}")
+    : > "${WORK}/manifest_shas.txt"
+    : > "${WORK}/map_shas.txt"
+
+    while IFS="${TAB}" read -r juris form_id filename sha url extra; do
+        case "${juris}" in
+            ""|\#*) continue ;;
+        esac
+        printf '%s\n' "${sha}" >> "${WORK}/manifest_shas.txt"
+    done < "${pack_dir}/templates.tsv"
+
+    for fmap in "${pack_dir}"/maps/*.formmap; do
+        sha=$(sed -n 's/^[[:space:]]*template_sha256[[:space:]]*"\([0-9a-fA-F]\{64\}\)";/\1/p' "${fmap}")
+        if [ -z "${sha}" ]; then
+            fail "${pack_name}: missing template_sha256 in $(basename -- "${fmap}")"
+        else
+            printf '%s\n' "${sha}" >> "${WORK}/map_shas.txt"
+        fi
+    done
+
+    LC_ALL=C sort -u "${WORK}/manifest_shas.txt" > "${WORK}/manifest_shas.sorted"
+    LC_ALL=C sort -u "${WORK}/map_shas.txt" > "${WORK}/map_shas.sorted"
+
+    if diff -u "${WORK}/manifest_shas.sorted" "${WORK}/map_shas.sorted" >&2; then
+        pass "${pack_name}: templates.tsv <-> .formmap SHA-256 parity"
+    else
+        fail "${pack_name}: templates.tsv / .formmap SHA-256 mismatch"
+    fi
+done
+
+###### 3. Golden 2025 reconciliation fixtures
+
+check_golden() {
+    name="$1"
+    facts_file="$2"
+    expected_file="${REPO_ROOT}/tests/expected/${name}.txt"
+    actual_file="${WORK}/${name}.actual.txt"
+
+    if ! "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${facts_file}" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --all-forms > "${actual_file}" 2>"${WORK}/${name}.err"; then
+        cat "${WORK}/${name}.err" >&2
+        fail "eval ${name}"
+        return 1
+    fi
+
+    if [ ! -f "${expected_file}" ]; then
+        fail "missing golden output: ${expected_file}"
+        return 1
+    fi
+
+    if diff -u "${expected_file}" "${actual_file}" >&2; then
+        pass "reconciliation: ${name}"
+    else
+        fail "reconciliation mismatch: ${name}"
+    fi
+}
+
+check_golden "single_w2_interest_2025" "${REPO_ROOT}/tests/fixtures/single_w2_interest_2025.facts"
+check_golden "mfj_senior_qdcg_niit_2025" "${REPO_ROOT}/tests/fixtures/mfj_senior_qdcg_niit_2025.facts"
+check_golden "cap_loss_carryover_2025" "${REPO_ROOT}/tests/fixtures/cap_loss_carryover_2025.facts"
+check_golden "mfs_spouse_itemizes_2025" "${REPO_ROOT}/tests/fixtures/mfs_spouse_itemizes_2025.facts"
+check_golden "nc_w2_2025" "${REPO_ROOT}/examples/nc_w2_2025/return.facts"
+check_golden "brokerage_investor_2025" "${REPO_ROOT}/tests/fixtures/brokerage_investor_2025.facts"
+check_golden "ftc_mfj_cap_2025" "${REPO_ROOT}/tests/fixtures/ftc_mfj_cap_2025.facts"
+
+###### 4. Direct Foreign Tax Credit fail-fast boundary checks
+
+for ff in ftc_single_over_2025 ftc_mfj_over_2025; do
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/${ff}.facts" \
+            --rules "${FED_RULES}" > "${WORK}/${ff}.out" 2>"${WORK}/${ff}.err"; then
+        fail "${ff} should have failed fast"
+    elif grep -q "Form 1116" "${WORK}/${ff}.err"; then
+        pass "fail-fast: ${ff}"
+    else
+        cat "${WORK}/${ff}.err" >&2
+        fail "${ff} failed without Form 1116 diagnostic"
+    fi
+done
+
+###### 5. tools/fetch-templates.sh --check offline verification
+
+FAKE_TMPL="${WORK}/fake_templates"
+mkdir -p "${FAKE_TMPL}"
+printf 'synthetic pdf bytes\n' > "${FAKE_TMPL}/sample.pdf"
+SAMPLE_SHA=$(sha256sum -- "${FAKE_TMPL}/sample.pdf" | awk '{print $1}')
+
+cat > "${WORK}/sample_manifest.tsv" <<EOF
+# Synthetic offline test manifest
+federal${TAB}1040${TAB}sample.pdf${TAB}${SAMPLE_SHA}${TAB}https://example.invalid/sample.pdf
+EOF
+
+if "${REPO_ROOT}/tools/fetch-templates.sh" -m "${WORK}/sample_manifest.tsv" -o "${FAKE_TMPL}" --check >/dev/null 2>&1; then
+    pass "fetch-templates.sh --check valid"
+else
+    fail "fetch-templates.sh --check valid failed"
+fi
+
+printf 'tampered\n' > "${FAKE_TMPL}/sample.pdf"
+if "${REPO_ROOT}/tools/fetch-templates.sh" -m "${WORK}/sample_manifest.tsv" -o "${FAKE_TMPL}" --check >/dev/null 2>&1; then
+    fail "fetch-templates.sh --check accepted tampered file"
+else
+    pass "fetch-templates.sh --check rejects tamper"
+fi
+
+rm -f -- "${FAKE_TMPL}/sample.pdf"
+if "${REPO_ROOT}/tools/fetch-templates.sh" -m "${WORK}/sample_manifest.tsv" -o "${FAKE_TMPL}" --check >/dev/null 2>&1; then
+    fail "fetch-templates.sh --check accepted missing file"
+else
+    pass "fetch-templates.sh --check rejects missing"
+fi
+
+###### 6. build-pack.sh + verify-pack.sh Ed25519 sign/verify & tamper rejection
+
+SYN_PACK="${WORK}/syn_pack"
+SYN_TMPL="${WORK}/syn_tmpl"
+SYN_DIST="${WORK}/syn_dist"
+mkdir -p "${SYN_PACK}/rules" "${SYN_PACK}/maps" "${SYN_TMPL}" "${SYN_DIST}"
+
+printf '%%PDF-1.4\nsynthetic\n' > "${SYN_TMPL}/syn.pdf"
+SYN_SHA=$(sha256sum -- "${SYN_TMPL}/syn.pdf" | awk '{print $1}')
+
+cat > "${SYN_PACK}/pack.tsv" <<EOF
+format${TAB}1
+id${TAB}syn_test-2025
+jurisdiction${TAB}syn
+tax_year${TAB}2025
+revision${TAB}1
+engine_min${TAB}0.1.0
+schema${TAB}schemas/us_individual.schema
+provides_schema${TAB}yes
+rules${TAB}rules/syn.rules
+EOF
+printf '# synthetic\n' > "${SYN_PACK}/rules/syn.rules"
+printf '# synthetic\n' > "${SYN_PACK}/maps/syn.formmap"
+printf 'syn%sF1%ssyn.pdf%s%s%shttps://example.invalid/syn.pdf\n' \
+    "${TAB}" "${TAB}" "${TAB}" "${SYN_SHA}" "${TAB}" > "${SYN_PACK}/templates.tsv"
+
+openssl genpkey -algorithm ED25519 -out "${WORK}/ephem.key" >/dev/null 2>&1
+openssl pkey -in "${WORK}/ephem.key" -pubout -out "${WORK}/ephem.pub" >/dev/null 2>&1
+openssl genpkey -algorithm ED25519 -out "${WORK}/wrong.key" >/dev/null 2>&1
+openssl pkey -in "${WORK}/wrong.key" -pubout -out "${WORK}/wrong.pub" >/dev/null 2>&1
+
+if "${REPO_ROOT}/tools/build-pack.sh" \
+        --pack "${SYN_PACK}" \
+        --templates-dir "${SYN_TMPL}" \
+        --key "${WORK}/ephem.key" \
+        --out-dir "${SYN_DIST}" >/dev/null; then
+    pass "build-pack.sh signed archive"
+else
+    fail "build-pack.sh signed archive failed"
+fi
+
+PAK="${SYN_DIST}/syn_test-2025-r1.takspak"
+if "${REPO_ROOT}/tools/verify-pack.sh" --pack "${PAK}" --pubkey "${WORK}/ephem.pub" >/dev/null; then
+    pass "verify-pack.sh accepts valid Ed25519 archive"
+else
+    fail "verify-pack.sh rejected valid Ed25519 archive"
+fi
+
+if "${REPO_ROOT}/tools/verify-pack.sh" --pack "${PAK}" --pubkey "${WORK}/wrong.pub" >/dev/null 2>&1; then
+    fail "verify-pack.sh accepted wrong public key"
+else
+    pass "verify-pack.sh rejects wrong public key"
+fi
+
+# Inject an unlisted file into a copy of the archive; verifier must reject it.
+cp -- "${PAK}" "${WORK}/injected.takspak"
+printf 'sneaky\n' > "${WORK}/evil.txt"
+(cd "${WORK}" && zip -q "${WORK}/injected.takspak" evil.txt)
+if "${REPO_ROOT}/tools/verify-pack.sh" --pack "${WORK}/injected.takspak" --pubkey "${WORK}/ephem.pub" >/dev/null 2>&1; then
+    fail "verify-pack.sh accepted archive with unlisted member"
+else
+    pass "verify-pack.sh rejects unlisted member"
+fi
+
+# Tamper with a signed member; verifier must reject it.
+cp -- "${PAK}" "${WORK}/tampered.takspak"
+mkdir -p "${WORK}/rules"
+printf '# tampered\n' > "${WORK}/rules/syn.rules"
+(cd "${WORK}" && zip -q "${WORK}/tampered.takspak" rules/syn.rules)
+if "${REPO_ROOT}/tools/verify-pack.sh" --pack "${WORK}/tampered.takspak" --pubkey "${WORK}/ephem.pub" >/dev/null 2>&1; then
+    fail "verify-pack.sh accepted tampered member"
+else
+    pass "verify-pack.sh rejects tampered member"
+fi
+
+###### 7. Optional live 2025 template & pack build + PDF fill checks
+
+if [ -n "${TEMPLATES_DIR}" ] && [ -d "${TEMPLATES_DIR}" ]; then
+    if "${REPO_ROOT}/tools/fetch-templates.sh" -o "${TEMPLATES_DIR}" --check >/dev/null; then
+        pass "live 2025 templates SHA-256 check"
+    else
+        fail "live 2025 templates SHA-256 check failed"
+    fi
+
+    LIVE_DIST="${WORK}/live_dist"
+    mkdir -p "${LIVE_DIST}"
+    for p in us_fed us_nc; do
+        if "${REPO_ROOT}/tools/build-pack.sh" \
+                --pack "${REPO_ROOT}/packs/2025/${p}" \
+                --templates-dir "${TEMPLATES_DIR}" \
+                --key "${WORK}/ephem.key" \
+                --out-dir "${LIVE_DIST}" >/dev/null && \
+           "${REPO_ROOT}/tools/verify-pack.sh" \
+                --pack "${LIVE_DIST}/${p}-2025-r1.takspak" \
+                --pubkey "${WORK}/ephem.pub" >/dev/null; then
+            pass "live build + verify: ${p}-2025-r1.takspak"
+        else
+            fail "live build + verify: ${p}-2025-r1.takspak"
+        fi
+    done
+
+    PDF_OUT="${WORK}/packet_2025"
+    mkdir -p "${PDF_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/brokerage_investor_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${PDF_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/fill.err"; then
+        FILLED_COUNT=$(find "${PDF_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${FILLED_COUNT}" -eq 9 ]; then
+            pass "live PDF packet fill (brokerage_investor_2025 -> 9 PDFs)"
+        else
+            fail "expected 9 filled PDFs, got ${FILLED_COUNT}"
+        fi
+    else
+        cat "${WORK}/fill.err" >&2
+        fail "live PDF packet fill failed"
+    fi
+fi
+
+printf 'Summary: %d passed, %d failed\n' "${PASS}" "${FAIL}"
+if [ "${FAIL}" -ne 0 ]; then
+    exit 1
+fi
+exit 0

@@ -1,0 +1,24 @@
+# Synthetic fixture: Single W-2 + 1099-INT (US Treasury + non-NC muni).
+# Exercises IRS Tax Table $50 midpoint (< $100k) and NC Schedule S add/deduct.
+
+tax_year 2025;
+
+record taxpayer {
+    status = single;
+    dob    = 1985-04-10;
+}
+
+document w2 {
+    employer     = "Example Widgets LLC";
+    wages        = $92_500.00;
+    fed_withheld = $13_200.00;
+    nc_withheld  = $3_500.00;
+}
+
+document f1099_int {
+    payer                = "Example Credit Union";
+    taxable_interest     = $1_250.40;
+    tax_exempt_interest  = $300.00;
+    us_treasury_interest = $400.00;
+    non_nc_muni_interest = $300.00;
+}

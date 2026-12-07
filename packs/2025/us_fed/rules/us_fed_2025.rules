@@ -1,0 +1,519 @@
+# Self-contained 2025 US Federal Form 1040 rule snapshot.
+# Statutory sources:
+#   - Standard deductions (final enacted 2025, P.L. 119-21)
+#   - Ordinary & LTCG brackets, additional 65+/blind amounts (Rev. Proc. 2024-40)
+#   - IRS 2025 Form 1040 Tax Table, Qualified Dividends & Capital Gain Tax
+#     Worksheet, Schedule D capital loss cap (IRC 1211), and Form 8960 NIIT.
+
+jurisdiction federal;
+tax_year 2025;
+schema "us_individual.schema";
+
+const niit_rate : rational = 0.038;
+
+table base_std_deduction (filing_status -> money) {
+    single => $15_750.00;
+    mfj    => $31_500.00;
+    mfs    => $15_750.00;
+    hoh    => $23_625.00;
+    qss    => $31_500.00;
+}
+
+table addl_std_deduction (filing_status -> money) {
+    single => $2_000.00;
+    mfj    => $1_600.00;
+    mfs    => $1_600.00;
+    hoh    => $2_000.00;
+    qss    => $1_600.00;
+}
+
+table niit_threshold (filing_status -> money) {
+    single => $200_000.00;
+    mfj    => $250_000.00;
+    mfs    => $125_000.00;
+    hoh    => $200_000.00;
+    qss    => $250_000.00;
+}
+
+table direct_ftc_threshold (filing_status -> money) {
+    single => $300.00;
+    mfj    => $600.00;
+    mfs    => $300.00;
+    hoh    => $300.00;
+    qss    => $300.00;
+}
+
+brackets ordinary_rates (filing_status) {
+    single: $0.00 .. $11_925.00 => 0.10,
+            $11_925.00 .. $48_475.00 => 0.12,
+            $48_475.00 .. $103_350.00 => 0.22,
+            $103_350.00 .. $197_300.00 => 0.24,
+            $197_300.00 .. $250_525.00 => 0.32,
+            $250_525.00 .. $626_350.00 => 0.35,
+            $626_350.00 .. inf => 0.37;
+    mfj:    $0.00 .. $23_850.00 => 0.10,
+            $23_850.00 .. $96_950.00 => 0.12,
+            $96_950.00 .. $206_700.00 => 0.22,
+            $206_700.00 .. $394_600.00 => 0.24,
+            $394_600.00 .. $501_050.00 => 0.32,
+            $501_050.00 .. $751_600.00 => 0.35,
+            $751_600.00 .. inf => 0.37;
+    mfs:    $0.00 .. $11_925.00 => 0.10,
+            $11_925.00 .. $48_475.00 => 0.12,
+            $48_475.00 .. $103_350.00 => 0.22,
+            $103_350.00 .. $197_300.00 => 0.24,
+            $197_300.00 .. $250_525.00 => 0.32,
+            $250_525.00 .. $375_800.00 => 0.35,
+            $375_800.00 .. inf => 0.37;
+    hoh:    $0.00 .. $17_000.00 => 0.10,
+            $17_000.00 .. $64_850.00 => 0.12,
+            $64_850.00 .. $103_350.00 => 0.22,
+            $103_350.00 .. $197_300.00 => 0.24,
+            $197_300.00 .. $250_500.00 => 0.32,
+            $250_500.00 .. $626_350.00 => 0.35,
+            $626_350.00 .. inf => 0.37;
+    qss:    $0.00 .. $23_850.00 => 0.10,
+            $23_850.00 .. $96_950.00 => 0.12,
+            $96_950.00 .. $206_700.00 => 0.22,
+            $206_700.00 .. $394_600.00 => 0.24,
+            $394_600.00 .. $501_050.00 => 0.32,
+            $501_050.00 .. $751_600.00 => 0.35,
+            $751_600.00 .. inf => 0.37;
+}
+
+brackets ltcg_rates (filing_status) {
+    single: $0.00 .. $48_350.00 => 0.0,
+            $48_350.00 .. $533_400.00 => 0.15,
+            $533_400.00 .. inf => 0.20;
+    mfj:    $0.00 .. $96_700.00 => 0.0,
+            $96_700.00 .. $600_050.00 => 0.15,
+            $600_050.00 .. inf => 0.20;
+    mfs:    $0.00 .. $48_350.00 => 0.0,
+            $48_350.00 .. $300_000.00 => 0.15,
+            $300_000.00 .. inf => 0.20;
+    hoh:    $0.00 .. $64_750.00 => 0.0,
+            $64_750.00 .. $566_700.00 => 0.15,
+            $566_700.00 .. inf => 0.20;
+    qss:    $0.00 .. $96_700.00 => 0.0,
+            $96_700.00 .. $600_050.00 => 0.15,
+            $600_050.00 .. inf => 0.20;
+}
+
+# --- Income -----------------------------------------------------------------
+
+rule total_wages : money cite "Form 1040, line 1a" =
+    sum(w2, wages);
+
+rule tax_exempt_interest : money cite "Form 1040, line 2a" =
+    sum(f1099_int, tax_exempt_interest);
+
+rule taxable_interest : money cite "Form 1040, line 2b" =
+    sum(f1099_int, taxable_interest);
+
+rule qualified_dividends : money cite "Form 1040, line 3a" =
+    sum(f1099_div, qualified_dividends);
+
+rule ordinary_dividends : money cite "Form 1040, line 3b" =
+    sum(f1099_div, ordinary_dividends);
+
+# --- Schedule B (Interest & Ordinary Dividends > $1,500 / Foreign Accounts) -
+
+rule schedule_b_required : bool cite "Schedule B filing requirement" =
+    taxable_interest > $1_500.00
+    or ordinary_dividends > $1_500.00
+    or taxpayer.foreign_account
+    or taxpayer.foreign_trust;
+
+rule sched_b_line7a_yes : bool cite "Schedule B, Part III, line 7a (Yes)" =
+    schedule_b_required and taxpayer.foreign_account;
+
+rule sched_b_line7a_no : bool cite "Schedule B, Part III, line 7a (No)" =
+    schedule_b_required and not taxpayer.foreign_account;
+
+rule sched_b_fbar_yes : bool cite "Schedule B, Part III, line 7a FBAR (Yes)" =
+    sched_b_line7a_yes and taxpayer.fbar_required;
+
+rule sched_b_fbar_no : bool cite "Schedule B, Part III, line 7a FBAR (No)" =
+    sched_b_line7a_yes and not taxpayer.fbar_required;
+
+rule sched_b_line8_yes : bool cite "Schedule B, Part III, line 8 (Yes)" =
+    schedule_b_required and taxpayer.foreign_trust;
+
+rule sched_b_line8_no : bool cite "Schedule B, Part III, line 8 (No)" =
+    schedule_b_required and not taxpayer.foreign_trust;
+
+# --- Schedule D, Form 8949, & Capital Loss Carryover ------------------------
+
+rule st_a_proceeds : money cite "Schedule D, line 1b(d) / Form 8949 Box A" =
+    sum(f1099_b where not held_over_one_year(acquired, sold) and basis_reported,
+        proceeds);
+
+rule st_a_cost_basis : money cite "Schedule D, line 1b(e) / Form 8949 Box A" =
+    sum(f1099_b where not held_over_one_year(acquired, sold) and basis_reported,
+        cost_basis);
+
+rule st_a_adjustments : money cite "Schedule D, line 1b(g) / Form 8949 Box A" =
+    sum(f1099_b where not held_over_one_year(acquired, sold) and basis_reported,
+        adjustment);
+
+rule st_a_gain : money cite "Schedule D, line 1b(h) / Form 8949 Box A" =
+    sum(f1099_b where not held_over_one_year(acquired, sold) and basis_reported,
+        proceeds - cost_basis + adjustment);
+
+rule st_b_proceeds : money cite "Schedule D, line 2(d) / Form 8949 Box B" =
+    sum(f1099_b where not held_over_one_year(acquired, sold) and not basis_reported,
+        proceeds);
+
+rule st_b_cost_basis : money cite "Schedule D, line 2(e) / Form 8949 Box B" =
+    sum(f1099_b where not held_over_one_year(acquired, sold) and not basis_reported,
+        cost_basis);
+
+rule st_b_adjustments : money cite "Schedule D, line 2(g) / Form 8949 Box B" =
+    sum(f1099_b where not held_over_one_year(acquired, sold) and not basis_reported,
+        adjustment);
+
+rule st_b_gain : money cite "Schedule D, line 2(h) / Form 8949 Box B" =
+    sum(f1099_b where not held_over_one_year(acquired, sold) and not basis_reported,
+        proceeds - cost_basis + adjustment);
+
+rule st_cap_gain_current : money cite "Schedule D, Part I (lines 1b + 2)" =
+    st_a_gain + st_b_gain;
+
+rule lt_d_proceeds : money cite "Schedule D, line 8b(d) / Form 8949 Box D" =
+    sum(f1099_b where held_over_one_year(acquired, sold) and basis_reported,
+        proceeds);
+
+rule lt_d_cost_basis : money cite "Schedule D, line 8b(e) / Form 8949 Box D" =
+    sum(f1099_b where held_over_one_year(acquired, sold) and basis_reported,
+        cost_basis);
+
+rule lt_d_adjustments : money cite "Schedule D, line 8b(g) / Form 8949 Box D" =
+    sum(f1099_b where held_over_one_year(acquired, sold) and basis_reported,
+        adjustment);
+
+rule lt_d_gain : money cite "Schedule D, line 8b(h) / Form 8949 Box D" =
+    sum(f1099_b where held_over_one_year(acquired, sold) and basis_reported,
+        proceeds - cost_basis + adjustment);
+
+rule lt_e_proceeds : money cite "Schedule D, line 9(d) / Form 8949 Box E" =
+    sum(f1099_b where held_over_one_year(acquired, sold) and not basis_reported,
+        proceeds);
+
+rule lt_e_cost_basis : money cite "Schedule D, line 9(e) / Form 8949 Box E" =
+    sum(f1099_b where held_over_one_year(acquired, sold) and not basis_reported,
+        cost_basis);
+
+rule lt_e_adjustments : money cite "Schedule D, line 9(g) / Form 8949 Box E" =
+    sum(f1099_b where held_over_one_year(acquired, sold) and not basis_reported,
+        adjustment);
+
+rule lt_e_gain : money cite "Schedule D, line 9(h) / Form 8949 Box E" =
+    sum(f1099_b where held_over_one_year(acquired, sold) and not basis_reported,
+        proceeds - cost_basis + adjustment);
+
+rule lt_1099b_gain : money cite "Schedule D, Part II (lines 8b + 9)" =
+    lt_d_gain + lt_e_gain;
+
+rule cap_gain_distributions : money cite "Schedule D, line 13" =
+    sum(f1099_div, cap_gain_dist);
+
+rule lt_cap_gain_current : money cite "Schedule D, Part II" =
+    lt_1099b_gain + cap_gain_distributions;
+
+rule prior_st_carryover : money cite "Schedule D, line 6" =
+    coalesce(prior_year.short_term_cap_loss_carryover, $0.00);
+
+rule prior_lt_carryover : money cite "Schedule D, line 14" =
+    coalesce(prior_year.long_term_cap_loss_carryover, $0.00);
+
+rule net_st_cap_gain : money cite "Schedule D, line 7" =
+    st_cap_gain_current - prior_st_carryover;
+
+rule net_lt_cap_gain : money cite "Schedule D, line 15" =
+    lt_cap_gain_current - prior_lt_carryover;
+
+rule net_cap_gain_or_loss : money cite "Schedule D, line 16" =
+    net_st_cap_gain + net_lt_cap_gain;
+
+rule cap_loss_limit : money cite "Schedule D, line 21 (IRC 1211)" =
+    if taxpayer.status == filing_status.mfs then -$1_500.00 else -$3_000.00;
+
+rule capital_gain_or_loss : money cite "Form 1040, line 7a" =
+    max(cap_loss_limit, net_cap_gain_or_loss);
+
+rule sd_line17_yes : bool cite "Schedule D, line 17 (Yes)" =
+    net_cap_gain_or_loss > $0.00 and net_lt_cap_gain > $0.00;
+
+rule sd_line17_no : bool cite "Schedule D, line 17 (No)" =
+    net_cap_gain_or_loss > $0.00 and net_lt_cap_gain <= $0.00;
+
+rule sd_line20_yes : bool cite "Schedule D, line 20 (Yes)" =
+    sd_line17_yes;
+
+rule sd_line21_loss : money cite "Schedule D, line 21 (loss magnitude)" =
+    if net_cap_gain_or_loss < $0.00 then abs(capital_gain_or_loss) else $0.00;
+
+rule sd_line22_yes : bool cite "Schedule D, line 22 (Yes)" =
+    not sd_line17_yes and qualified_dividends > $0.00;
+
+rule sd_line22_no : bool cite "Schedule D, line 22 (No)" =
+    not sd_line17_yes and qualified_dividends <= $0.00;
+
+# --- Adjusted Gross Income & Deductions -------------------------------------
+
+rule total_income : money cite "Form 1040, line 9" =
+    total_wages + taxable_interest + ordinary_dividends + capital_gain_or_loss;
+
+rule agi : money cite "Form 1040, line 11" =
+    total_income;
+
+# Separate named MAGI rule for Form 8960 (never share one generic magi node).
+rule magi_niit : money cite "Form 8960, line 13" =
+    agi;
+
+rule taxpayer_age_65_plus : bool cite "Form 1040, line 12c (You born before Jan 2, 1961)" =
+    age_on(taxpayer.dob, 2026-01-01) >= 65;
+
+rule spouse_age_65_plus : bool cite "Form 1040, line 12c (Spouse born before Jan 2, 1961)" =
+    taxpayer.status == filing_status.mfj and has(spouse)
+    and age_on(spouse.dob, 2026-01-01) >= 65;
+
+rule spouse_is_blind : bool cite "Form 1040, line 12c (Spouse is blind)" =
+    taxpayer.status == filing_status.mfj and has(spouse) and spouse.blind;
+
+rule mfs_spouse_itemizes_box : bool cite "Form 1040, line 12b (MFS spouse itemizes)" =
+    taxpayer.status == filing_status.mfs and taxpayer.mfs_spouse_itemizes;
+
+rule std_ded_extra_boxes : int cite "Form 1040, Standard Deduction boxes" =
+    (if taxpayer_age_65_plus then 1 else 0)
+    + (if taxpayer.blind then 1 else 0)
+    + (if spouse_age_65_plus then 1 else 0)
+    + (if spouse_is_blind then 1 else 0);
+
+rule standard_deduction : money cite "Form 1040, line 12e (IRC 63)" =
+    if mfs_spouse_itemizes_box then
+        $0.00
+    else
+        lookup(base_std_deduction, taxpayer.status)
+        + lookup(addl_std_deduction, taxpayer.status) * std_ded_extra_boxes;
+
+rule taxable_income : money cite "Form 1040, line 15" =
+    max($0.00, round_dollar(agi) - standard_deduction);
+
+# --- Tax Table & Qualified Dividends / Capital Gain Tax Worksheet -----------
+
+rule tax_table_input_all : money cite "IRS 2025 Tax Table midpoint" =
+    if taxable_income < $5.00 then
+        $0.00
+    else if taxable_income < $15.00 then
+        $10.00
+    else if taxable_income < $25.00 then
+        $20.00
+    else if taxable_income < $3_000.00 then
+        trunc_dollar(taxable_income / $25.00) * 25 + $12.50
+    else if taxable_income < $100_000.00 then
+        trunc_dollar(taxable_income / $50.00) * 50 + $25.00
+    else
+        taxable_income;
+
+rule regular_tax_all : money cite "Form 1040, Tax Table / Worksheet" =
+    round_dollar(brackets(ordinary_rates, taxpayer.status, tax_table_input_all));
+
+rule qdcg_cap_gain_part : money cite "QDCG Worksheet, line 3" =
+    max($0.00, min(net_lt_cap_gain, net_cap_gain_or_loss));
+
+rule qdcg_preferential_income : money cite "QDCG Worksheet, line 4" =
+    min(taxable_income, round_dollar(qualified_dividends + qdcg_cap_gain_part));
+
+rule qdcg_ordinary_income : money cite "QDCG Worksheet, line 5" =
+    max($0.00, taxable_income - qdcg_preferential_income);
+
+rule qdcg_ord_table_input : money cite "QDCG Worksheet, line 22 Tax Table input" =
+    if qdcg_ordinary_income < $5.00 then
+        $0.00
+    else if qdcg_ordinary_income < $15.00 then
+        $10.00
+    else if qdcg_ordinary_income < $25.00 then
+        $20.00
+    else if qdcg_ordinary_income < $3_000.00 then
+        trunc_dollar(qdcg_ordinary_income / $25.00) * 25 + $12.50
+    else if qdcg_ordinary_income < $100_000.00 then
+        trunc_dollar(qdcg_ordinary_income / $50.00) * 50 + $25.00
+    else
+        qdcg_ordinary_income;
+
+rule qdcg_ordinary_tax : money cite "QDCG Worksheet, line 22" =
+    round_dollar(brackets(ordinary_rates, taxpayer.status, qdcg_ord_table_input));
+
+rule qdcg_preferential_tax : money cite "QDCG Worksheet, lines 6-21" =
+    round_dollar(
+        brackets(ltcg_rates, taxpayer.status, qdcg_ordinary_income + qdcg_preferential_income)
+        - brackets(ltcg_rates, taxpayer.status, qdcg_ordinary_income)
+    );
+
+rule qdcg_worksheet_tax : money cite "QDCG Worksheet, line 23" =
+    qdcg_ordinary_tax + qdcg_preferential_tax;
+
+rule income_tax : money cite "Form 1040, line 16" =
+    if qdcg_preferential_income > $0.00 then
+        min(qdcg_worksheet_tax, regular_tax_all)
+    else
+        regular_tax_all;
+
+# --- Direct Foreign Tax Credit (Schedule 3, Part I) -------------------------
+
+rule foreign_tax_paid : money cite "Form 1099-DIV, Box 7" =
+    sum(f1099_div, foreign_tax_paid);
+
+rule direct_ftc_limit : money cite "IRC 904(j) direct FTC threshold" =
+    lookup(direct_ftc_threshold, taxpayer.status);
+
+require "foreign_tax_paid exceeds direct Foreign Tax Credit limit ($300, or $600 MFJ); Form 1116 is not yet supported" =
+    foreign_tax_paid <= direct_ftc_limit;
+
+rule foreign_tax_credit : money cite "Schedule 3, line 1 (IRC 904(j))" =
+    min(income_tax, round_dollar(foreign_tax_paid));
+
+rule nonrefundable_credits : money cite "Schedule 3, line 8 / Form 1040, line 20" =
+    foreign_tax_credit;
+
+rule tax_after_credits : money cite "Form 1040, line 22" =
+    max($0.00, income_tax - nonrefundable_credits);
+
+# --- Net Investment Income Tax (Form 8960 & Schedule 2, Part II) ------------
+
+rule niit_cap_gain_income : money cite "Form 8960, lines 5a and 5d" =
+    max($0.00, capital_gain_or_loss);
+
+rule net_investment_income : money cite "Form 8960, lines 8 and 12" =
+    taxable_interest + ordinary_dividends + niit_cap_gain_income;
+
+rule niit_threshold_amt : money cite "Form 8960, line 14" =
+    lookup(niit_threshold, taxpayer.status);
+
+rule niit_magi_excess : money cite "Form 8960, line 15" =
+    max($0.00, magi_niit - niit_threshold_amt);
+
+rule niit_base : money cite "Form 8960, line 16" =
+    min(net_investment_income, niit_magi_excess);
+
+rule niit_tax : money cite "Form 8960, line 17 / Schedule 2, line 12" =
+    round_dollar(niit_base * niit_rate);
+
+rule niit_required : bool cite "Form 8960 filing requirement" =
+    niit_tax > $0.00;
+
+# --- Total Tax, Payments, Refund, Amount Owed -------------------------------
+
+rule total_tax : money cite "Form 1040, line 24" =
+    tax_after_credits + niit_tax;
+
+rule w2_withheld : money cite "Form 1040, line 25a" =
+    sum(w2, fed_withheld);
+
+rule f1099_withheld : money cite "Form 1040, line 25b" =
+    sum(f1099_int, fed_withheld)
+    + sum(f1099_div, fed_withheld);
+
+rule total_withheld : money cite "Form 1040, line 25d" =
+    w2_withheld + f1099_withheld;
+
+rule estimated_payments : money cite "Form 1040, line 26" =
+    sum(estimated_payment where authority == payment_jurisdiction.federal,
+        amount);
+
+rule total_payments : money cite "Form 1040, line 33" =
+    round_dollar(total_withheld) + round_dollar(estimated_payments);
+
+rule overpayment : money cite "Form 1040, line 34" =
+    max($0.00, total_payments - total_tax);
+
+rule amount_owed : money cite "Form 1040, line 37" =
+    max($0.00, total_tax - total_payments);
+
+form "1040" {
+    "1a"  = round_dollar(total_wages);
+    "1z"  = round_dollar(total_wages);
+    "2a"  = round_dollar(tax_exempt_interest);
+    "2b"  = round_dollar(taxable_interest);
+    "3a"  = round_dollar(qualified_dividends);
+    "3b"  = round_dollar(ordinary_dividends);
+    "7a"  = round_dollar(capital_gain_or_loss);
+    "9"   = round_dollar(total_income);
+    "11a" = round_dollar(agi);
+    "11b" = round_dollar(agi);
+    "12e" = standard_deduction;
+    "14"  = standard_deduction;
+    "15"  = taxable_income;
+    "16"  = income_tax;
+    "18"  = income_tax;
+    "20"  = nonrefundable_credits;
+    "21"  = nonrefundable_credits;
+    "22"  = tax_after_credits;
+    "23"  = niit_tax;
+    "24"  = total_tax;
+    "25a" = round_dollar(w2_withheld);
+    "25b" = round_dollar(f1099_withheld);
+    "25d" = round_dollar(total_withheld);
+    "26"  = round_dollar(estimated_payments);
+    "33"  = total_payments;
+    "34"  = overpayment;
+    "35a" = overpayment;
+    "37"  = amount_owed;
+}
+
+form "Schedule B" {
+    "2" = if schedule_b_required then round_dollar(taxable_interest) else $0.00;
+    "4" = if schedule_b_required then round_dollar(taxable_interest) else $0.00;
+    "6" = if schedule_b_required then round_dollar(ordinary_dividends) else $0.00;
+}
+
+form "Schedule D" {
+    "1b_d" = round_dollar(st_a_proceeds);
+    "1b_e" = round_dollar(st_a_cost_basis);
+    "1b_g" = round_dollar(st_a_adjustments);
+    "1b_h" = round_dollar(st_a_gain);
+    "2_d"  = round_dollar(st_b_proceeds);
+    "2_e"  = round_dollar(st_b_cost_basis);
+    "2_g"  = round_dollar(st_b_adjustments);
+    "2_h"  = round_dollar(st_b_gain);
+    "6"    = round_dollar(prior_st_carryover);
+    "7"    = round_dollar(net_st_cap_gain);
+    "8b_d" = round_dollar(lt_d_proceeds);
+    "8b_e" = round_dollar(lt_d_cost_basis);
+    "8b_g" = round_dollar(lt_d_adjustments);
+    "8b_h" = round_dollar(lt_d_gain);
+    "9_d"  = round_dollar(lt_e_proceeds);
+    "9_e"  = round_dollar(lt_e_cost_basis);
+    "9_g"  = round_dollar(lt_e_adjustments);
+    "9_h"  = round_dollar(lt_e_gain);
+    "13"   = round_dollar(cap_gain_distributions);
+    "14"   = round_dollar(prior_lt_carryover);
+    "15"   = round_dollar(net_lt_cap_gain);
+    "16"   = round_dollar(net_cap_gain_or_loss);
+    "21"   = round_dollar(sd_line21_loss);
+}
+
+form "Schedule 2" {
+    "12" = niit_tax;
+    "21" = niit_tax;
+}
+
+form "Schedule 3" {
+    "1" = foreign_tax_credit;
+    "8" = nonrefundable_credits;
+}
+
+form "8960" {
+    "1"  = if niit_required then round_dollar(taxable_interest) else $0.00;
+    "2"  = if niit_required then round_dollar(ordinary_dividends) else $0.00;
+    "5a" = if niit_required then round_dollar(niit_cap_gain_income) else $0.00;
+    "5d" = if niit_required then round_dollar(niit_cap_gain_income) else $0.00;
+    "8"  = if niit_required then round_dollar(net_investment_income) else $0.00;
+    "12" = if niit_required then round_dollar(net_investment_income) else $0.00;
+    "13" = if niit_required then round_dollar(magi_niit) else $0.00;
+    "14" = if niit_required then niit_threshold_amt else $0.00;
+    "15" = if niit_required then round_dollar(niit_magi_excess) else $0.00;
+    "16" = if niit_required then round_dollar(niit_base) else $0.00;
+    "17" = niit_tax;
+}

@@ -1,0 +1,26 @@
+# Synthetic fixture: Married Filing Separately where spouse itemizes.
+# Exercises $0 standard deduction on both Federal (IRC 63(c)(6)(A)) and NC,
+# -$1,500 MFS capital loss cap, and continuous brackets >= $100,000.
+
+tax_year 2025;
+
+record taxpayer {
+    status              = mfs;
+    dob                 = 1988-02-14;
+    mfs_spouse_itemizes = true;
+}
+
+document w2 {
+    employer     = "Example Logistics Corp";
+    wages        = $110_000.00;
+    fed_withheld = $18_000.00;
+    nc_withheld  = $4_000.00;
+}
+
+document f1099_b {
+    description = "Short-term loss";
+    acquired    = 2025-01-15;
+    sold        = 2025-07-01;
+    proceeds    = $2_000.00;
+    cost_basis  = $5_000.00;
+}

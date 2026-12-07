@@ -1,0 +1,40 @@
+# Official 2025 IRS Schedule B (Form 1040) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f1040sb--2025.pdf
+# Verified against PDF metadata: Title "2025 Schedule B (Form 1040)", Created 2025-11-03 (Cat. No. 17146N).
+# Part I row 1 payer wraps in Line1_ReadOrder[0], and Part II row 1 payer wraps
+# in ReadOrderControl[0], while rows 2+ live directly under Page1[0].
+
+form_map "Schedule B" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "dd1ec3719954532bd219343d81385a2ada3c8e9573fc755a3893f1fbbecc63e2";
+    active_when rule schedule_b_required;
+
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_02[0]";
+
+    # Part I — Interest (14 payer rows + lines 2 and 4)
+    table f1099_int {
+        rows 14;
+        col payer            => "topmostSubform[0].Page1[0].f1_{03:2}[0]" row1 "topmostSubform[0].Page1[0].Line1_ReadOrder[0].f1_03[0]";
+        col taxable_interest => "topmostSubform[0].Page1[0].f1_{04:2}[0]" format whole_dollars omit_zero;
+    }
+    line "2" => "topmostSubform[0].Page1[0].f1_31[0]" format whole_dollars omit_zero;
+    line "4" => "topmostSubform[0].Page1[0].f1_33[0]" format whole_dollars omit_zero;
+
+    # Part II — Ordinary Dividends (15 payer rows + line 6)
+    table f1099_div {
+        rows 15;
+        col payer              => "topmostSubform[0].Page1[0].f1_{34:2}[0]" row1 "topmostSubform[0].Page1[0].ReadOrderControl[0].f1_34[0]";
+        col ordinary_dividends => "topmostSubform[0].Page1[0].f1_{35:2}[0]" format whole_dollars omit_zero;
+    }
+    line "6" => "topmostSubform[0].Page1[0].f1_64[0]" format whole_dollars omit_zero;
+
+    # Part III — Foreign Accounts and Trusts
+    check rule sched_b_line7a_yes => "topmostSubform[0].Page1[0].TagcorrectingSubform[0].c1_1[0]" on "/1";
+    check rule sched_b_line7a_no  => "topmostSubform[0].Page1[0].TagcorrectingSubform[0].c1_1[1]" on "/2";
+    check rule sched_b_fbar_yes   => "topmostSubform[0].Page1[0].c1_2[0]" on "/1";
+    check rule sched_b_fbar_no    => "topmostSubform[0].Page1[0].c1_2[1]" on "/2";
+    fact taxpayer.foreign_account_countries => "topmostSubform[0].Page1[0].f1_65[0]";
+    check rule sched_b_line8_yes  => "topmostSubform[0].Page1[0].c1_3[0]" on "/1";
+    check rule sched_b_line8_no   => "topmostSubform[0].Page1[0].c1_3[1]" on "/2";
+}
