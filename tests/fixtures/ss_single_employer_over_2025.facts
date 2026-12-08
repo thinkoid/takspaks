@@ -1,0 +1,17 @@
+# Fail-fast boundary fixture: a single employer withheld more than the 2025
+# $10,918.20 OASDI maximum. Cannot be claimed on Schedule 3, line 11.
+
+tax_year 2025;
+
+record taxpayer {
+    status = single;
+    dob    = 1988-02-14;
+}
+
+document w2 {
+    employer     = "Overwithholding Corp";
+    wages        = $190_000.00;
+    fed_withheld = $34_000.00;
+    ss_wages     = $185_000.00;
+    ss_withheld  = $11_470.00;
+}

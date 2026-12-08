@@ -9,7 +9,8 @@ form_map "Schedule 2" {
 
     fact taxpayer.ssn => "form1[0].Page1[0].f1_02[0]";
 
-    # Part II — Other Taxes (NIIT from Form 8960 -> Form 1040, line 23)
+    # Part II — Other Taxes (Form 8959 + Form 8960 -> Form 1040, line 23)
+    line "11" => "form1[0].Page1[0].f1_22[0]" format whole_dollars omit_zero;
     line "12" => "form1[0].Page1[0].f1_23[0]" format whole_dollars omit_zero;
     line "21" => "form1[0].Page2[0].f2_24[0]" format whole_dollars omit_zero;
 }

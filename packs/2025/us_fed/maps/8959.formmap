@@ -1,0 +1,29 @@
+# Official 2025 IRS Form 8959 (Additional Medicare Tax) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f8959--2025.pdf
+# Verified against PDF metadata: Title "2025 Form 8959", Created 2025-12-04 (Cat. No. 59475X).
+
+form_map "8959" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "13e64004948331d2b708c80b1b664bf69675028edd0b84f2de6e3ca9afaa996d";
+    active_when rule form_8959_required;
+
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_2[0]";
+
+    # Part I — Additional Medicare Tax on Medicare Wages
+    line "1"  => "topmostSubform[0].Page1[0].f1_3[0]" format whole_dollars omit_zero;
+    line "4"  => "topmostSubform[0].Page1[0].f1_6[0]" format whole_dollars omit_zero;
+    line "5"  => "topmostSubform[0].Page1[0].f1_7[0]" format whole_dollars;
+    line "6"  => "topmostSubform[0].Page1[0].f1_8[0]" format whole_dollars;
+    line "7"  => "topmostSubform[0].Page1[0].f1_9[0]" format whole_dollars;
+
+    # Part IV — Total Additional Medicare Tax (-> Schedule 2, line 11)
+    line "18" => "topmostSubform[0].Page1[0].f1_20[0]" format whole_dollars;
+
+    # Part V — Withholding Reconciliation (-> Form 1040, line 25c)
+    line "19" => "topmostSubform[0].Page1[0].f1_21[0]" format whole_dollars omit_zero;
+    line "20" => "topmostSubform[0].Page1[0].f1_22[0]" format whole_dollars omit_zero;
+    line "21" => "topmostSubform[0].Page1[0].f1_23[0]" format whole_dollars omit_zero;
+    line "22" => "topmostSubform[0].Page1[0].f1_24[0]" format whole_dollars;
+    line "24" => "topmostSubform[0].Page1[0].f1_26[0]" format whole_dollars;
+}

@@ -40,7 +40,9 @@ form_map "1040" {
     line "3a"  => "topmostSubform[0].Page1[0].f1_60[0]" format whole_dollars omit_zero;
     line "3b"  => "topmostSubform[0].Page1[0].f1_61[0]" format whole_dollars omit_zero;
     line "7a"  => "topmostSubform[0].Page1[0].f1_70[0]" format whole_dollars omit_zero;
+    line "8"   => "topmostSubform[0].Page1[0].f1_72[0]" format whole_dollars omit_zero;
     line "9"   => "topmostSubform[0].Page1[0].f1_73[0]" format whole_dollars;
+    line "10"  => "topmostSubform[0].Page1[0].f1_74[0]" format whole_dollars omit_zero;
     line "11a" => "topmostSubform[0].Page1[0].f1_75[0]" format whole_dollars;
 
     # Deductions, Tax, Credits, Payments, Refund, Amount Owed (Page 2)
@@ -64,8 +66,11 @@ form_map "1040" {
     line "24"  => "topmostSubform[0].Page2[0].f2_16[0]" format whole_dollars;
     line "25a" => "topmostSubform[0].Page2[0].f2_17[0]" format whole_dollars omit_zero;
     line "25b" => "topmostSubform[0].Page2[0].f2_18[0]" format whole_dollars omit_zero;
+    line "25c" => "topmostSubform[0].Page2[0].f2_19[0]" format whole_dollars omit_zero;
     line "25d" => "topmostSubform[0].Page2[0].f2_20[0]" format whole_dollars omit_zero;
     line "26"  => "topmostSubform[0].Page2[0].f2_21[0]" format whole_dollars omit_zero;
+    line "31"  => "topmostSubform[0].Page2[0].f2_27[0]" format whole_dollars omit_zero;
+    line "32"  => "topmostSubform[0].Page2[0].f2_28[0]" format whole_dollars omit_zero;
     line "33"  => "topmostSubform[0].Page2[0].f2_29[0]" format whole_dollars;
     line "34"  => "topmostSubform[0].Page2[0].f2_30[0]" format whole_dollars omit_zero;
     line "35a" => "topmostSubform[0].Page2[0].f2_31[0]" format whole_dollars omit_zero;

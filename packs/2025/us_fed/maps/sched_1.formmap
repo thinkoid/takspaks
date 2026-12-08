@@ -1,0 +1,23 @@
+# Official 2025 IRS Schedule 1 (Form 1040) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f1040s1--2025.pdf
+# Verified against PDF metadata: Title "2025 Schedule 1 (Form 1040)", Created 2026-01-02 (Cat. No. 71479F).
+
+form_map "Schedule 1" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "8dafec719f6a4716c259a2bdaca546d9bb9e262d1eabef885fe116a7327458fa";
+    active_when rule schedule_1_required;
+
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_02[0]";
+
+    # Part I — Additional Income (-> Form 1040, line 8)
+    line "1"  => "topmostSubform[0].Page1[0].f1_04[0]" format whole_dollars omit_zero;
+    line "7"  => "topmostSubform[0].Page1[0].f1_12[0]" format whole_dollars omit_zero;
+    line "10" => "topmostSubform[0].Page1[0].f1_38[0]" format whole_dollars omit_zero;
+
+    # Part II — Adjustments to Income (-> Form 1040, line 10)
+    line "11" => "topmostSubform[0].Page2[0].f2_01[0]" format whole_dollars omit_zero;
+    line "18" => "topmostSubform[0].Page2[0].f2_08[0]" format whole_dollars omit_zero;
+    line "21" => "topmostSubform[0].Page2[0].f2_13[0]" format whole_dollars omit_zero;
+    line "26" => "topmostSubform[0].Page2[0].f2_30[0]" format whole_dollars omit_zero;
+}

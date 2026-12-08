@@ -14,6 +14,11 @@ enum payment_jurisdiction {
     nc,
 }
 
+enum person {
+    taxpayer,
+    spouse,
+}
+
 required record taxpayer {
     required status                : filing_status;
     required dob                   : date;
@@ -35,6 +40,7 @@ required record taxpayer {
     optional fbar_required         : bool default false;
     optional foreign_account_countries : string;
     optional foreign_trust         : bool default false;
+    optional educator_expenses     : money default $0.00;
 }
 
 optional record spouse {
@@ -45,6 +51,7 @@ optional record spouse {
     optional ssn                   : string;
     optional nc_full_year_resident : bool default true;
     optional blind                 : bool default false;
+    optional educator_expenses     : money default $0.00;
 }
 
 # Prior-year carryovers enter as explicit user facts rather than cross-year
@@ -52,23 +59,30 @@ optional record spouse {
 optional record prior_year {
     optional short_term_cap_loss_carryover : money default $0.00;
     optional long_term_cap_loss_carryover  : money default $0.00;
+    optional taxable_state_tax_refund      : money default $0.00;
 }
 
 document w2 {
-    required employer     : string;
-    required wages        : money;
-    required fed_withheld : money;
-    optional nc_withheld  : money default $0.00;
+    required employer          : string;
+    optional owner             : person default taxpayer;
+    required wages             : money;
+    required fed_withheld      : money;
+    optional ss_wages          : money default $0.00;
+    optional ss_withheld       : money default $0.00;
+    optional medicare_wages    : money default $0.00;
+    optional medicare_withheld : money default $0.00;
+    optional nc_withheld       : money default $0.00;
 }
 
 document f1099_int {
-    required payer                 : string;
-    required taxable_interest      : money;
-    optional tax_exempt_interest   : money default $0.00;
-    optional us_treasury_interest  : money default $0.00;
-    optional non_nc_muni_interest  : money default $0.00;
-    optional fed_withheld          : money default $0.00;
-    optional nc_withheld           : money default $0.00;
+    required payer                    : string;
+    required taxable_interest         : money;
+    optional early_withdrawal_penalty : money default $0.00;
+    optional tax_exempt_interest      : money default $0.00;
+    optional us_treasury_interest     : money default $0.00;
+    optional non_nc_muni_interest     : money default $0.00;
+    optional fed_withheld             : money default $0.00;
+    optional nc_withheld              : money default $0.00;
 }
 
 document f1099_div {
@@ -92,8 +106,21 @@ document f1099_b {
     optional adjustment      : money default $0.00;
 }
 
+document f1099_g {
+    required payer             : string;
+    required unemployment_comp : money;
+    optional fed_withheld      : money default $0.00;
+    optional nc_withheld       : money default $0.00;
+}
+
+document f1098_e {
+    required lender        : string;
+    required interest_paid : money;
+}
+
 document estimated_payment {
-    required authority : payment_jurisdiction;
-    required paid_on   : date;
-    required amount    : money;
+    required authority    : payment_jurisdiction;
+    required paid_on      : date;
+    required amount       : money;
+    optional is_extension : bool default false;
 }

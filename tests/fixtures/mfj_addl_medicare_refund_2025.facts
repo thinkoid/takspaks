@@ -1,0 +1,39 @@
+# Synthetic 2025 MFJ fixture where one spouse earned $220,000 so the employer
+# withheld 0.9% Additional Medicare Tax above $200,000 ($180), but combined
+# MFJ Medicare wages ($220,000) stay below the $250,000 MFJ threshold.
+# Form 8959 must still be filed so line 24 ($180) flows to Form 1040 line 25c
+# and is refunded.
+
+tax_year 2025;
+
+record taxpayer {
+    status     = mfj;
+    dob        = 1981-07-04;
+    first_name = "Devon";
+    last_name  = "Park";
+    ssn        = "000-00-5201";
+    address    = "42 Maple Ct";
+    city       = "Chapel Hill";
+    state      = "NC";
+    zip        = "27514";
+    nc_county  = "ORANG";
+}
+
+record spouse {
+    dob        = 1983-11-19;
+    first_name = "Jamie";
+    last_name  = "Park";
+    ssn        = "000-00-5202";
+}
+
+document w2 {
+    employer          = "Triangle Instruments Inc";
+    owner             = taxpayer;
+    wages             = $220_000.00;
+    fed_withheld      = $32_000.00;
+    ss_wages          = $176_100.00;
+    ss_withheld       = $10_918.20;
+    medicare_wages    = $220_000.00;
+    medicare_withheld = $3_370.00;
+    nc_withheld       = $8_000.00;
+}

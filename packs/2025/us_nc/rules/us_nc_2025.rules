@@ -55,6 +55,7 @@ rule nc_withheld : money cite "NC D-400, line 20a" =
         sum(w2, nc_withheld)
         + sum(f1099_int, nc_withheld)
         + sum(f1099_div, nc_withheld)
+        + sum(f1099_g, nc_withheld)
     );
 
 rule nc_estimated_payments : money cite "NC D-400, line 21a" =

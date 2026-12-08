@@ -100,8 +100,8 @@ NC_RULES="${REPO_ROOT}/packs/2025/us_nc/rules/us_nc_2025.rules"
 if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
         --rules "${FED_RULES}" --rules "${NC_RULES}" \
         --validate-map "${REPO_ROOT}/packs/2025" > "${WORK}/val_maps.txt" 2>&1; then
-    if grep -q "Validated 9 form maps: OK" "${WORK}/val_maps.txt"; then
-        pass "static formmap validation (9 form maps)"
+    if grep -q "Validated 11 form maps: OK" "${WORK}/val_maps.txt"; then
+        pass "static formmap validation (11 form maps)"
     else
         cat "${WORK}/val_maps.txt" >&2
         fail "unexpected --validate-map summary"
@@ -181,8 +181,11 @@ check_golden "mfs_spouse_itemizes_2025" "${REPO_ROOT}/tests/fixtures/mfs_spouse_
 check_golden "nc_w2_2025" "${REPO_ROOT}/examples/nc_w2_2025/return.facts"
 check_golden "brokerage_investor_2025" "${REPO_ROOT}/tests/fixtures/brokerage_investor_2025.facts"
 check_golden "ftc_mfj_cap_2025" "${REPO_ROOT}/tests/fixtures/ftc_mfj_cap_2025.facts"
+check_golden "sched1_adjustments_2025" "${REPO_ROOT}/tests/fixtures/sched1_adjustments_2025.facts"
+check_golden "w2_medicare_excess_ss_2025" "${REPO_ROOT}/tests/fixtures/w2_medicare_excess_ss_2025.facts"
+check_golden "mfj_addl_medicare_refund_2025" "${REPO_ROOT}/tests/fixtures/mfj_addl_medicare_refund_2025.facts"
 
-###### 4. Direct Foreign Tax Credit fail-fast boundary checks
+###### 4. Fail-fast boundary checks (Direct FTC & single-employer SS overwithholding)
 
 for ff in ftc_single_over_2025 ftc_mfj_over_2025; do
     if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
@@ -196,6 +199,17 @@ for ff in ftc_single_over_2025 ftc_mfj_over_2025; do
         fail "${ff} failed without Form 1116 diagnostic"
     fi
 done
+
+if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+        --facts "${REPO_ROOT}/tests/fixtures/ss_single_employer_over_2025.facts" \
+        --rules "${FED_RULES}" > "${WORK}/ss_over.out" 2>"${WORK}/ss_over.err"; then
+    fail "ss_single_employer_over_2025 should have failed fast"
+elif grep -q "Form 843" "${WORK}/ss_over.err"; then
+    pass "fail-fast: ss_single_employer_over_2025"
+else
+    cat "${WORK}/ss_over.err" >&2
+    fail "ss_single_employer_over_2025 failed without Form 843 diagnostic"
+fi
 
 ###### 5. tools/fetch-templates.sh --check offline verification
 
@@ -348,6 +362,48 @@ if [ -n "${TEMPLATES_DIR}" ] && [ -d "${TEMPLATES_DIR}" ]; then
     else
         cat "${WORK}/fill.err" >&2
         fail "live PDF packet fill failed"
+    fi
+
+    # Verify live PDF fill for Schedule 1 (sched1_adjustments_2025 -> 3 PDFs: 1040, Schedule 1, D-400)
+    # and Form 8959 + Schedule 2 + Schedule 3 Part II (w2_medicare_excess_ss_2025 -> 5 PDFs).
+    S1_OUT="${WORK}/packet_s1_2025"
+    mkdir -p "${S1_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/sched1_adjustments_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${S1_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/s1_fill.err"; then
+        S1_COUNT=$(find "${S1_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${S1_COUNT}" -eq 3 ]; then
+            pass "live PDF packet fill (sched1_adjustments_2025 -> 3 PDFs)"
+        else
+            fail "expected 3 filled PDFs for sched1_adjustments_2025, got ${S1_COUNT}"
+        fi
+    else
+        cat "${WORK}/s1_fill.err" >&2
+        fail "live PDF packet fill failed for sched1_adjustments_2025"
+    fi
+
+    W2M_OUT="${WORK}/packet_w2m_2025"
+    mkdir -p "${W2M_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/w2_medicare_excess_ss_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${W2M_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/w2m_fill.err"; then
+        W2M_COUNT=$(find "${W2M_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${W2M_COUNT}" -eq 5 ]; then
+            pass "live PDF packet fill (w2_medicare_excess_ss_2025 -> 5 PDFs)"
+        else
+            fail "expected 5 filled PDFs for w2_medicare_excess_ss_2025, got ${W2M_COUNT}"
+        fi
+    else
+        cat "${WORK}/w2m_fill.err" >&2
+        fail "live PDF packet fill failed for w2_medicare_excess_ss_2025"
     fi
 
     # Verify native taks CLI --verify-pack and direct --pack evaluation + 9-PDF fill (reverse order!).

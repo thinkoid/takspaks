@@ -1,0 +1,75 @@
+# Synthetic 2025 MFJ fixture exercising Form 8959 + Schedule 2 line 11 +
+# Schedule 3 Part II (per-person multi-employer excess Social Security tax
+# above $10,918.20 and Form 4868 extension payment).
+#
+# Taxpayer: two W-2s ($130k + $90k = $220k; SS withheld $8,060 + $5,580 =
+#   $13,640 -> excess SS = $13,640 - $10,918.20 = $2,721.80 -> $2,722).
+# Spouse:   one W-2 ($100k; SS withheld $6,200 <= $10,918.20 -> $0 excess).
+# Combined Medicare wages = $320,000 > $250,000 MFJ threshold ->
+#   Form 8959 line 6 = $70,000; line 7/18 = $630 (0.9%) -> Schedule 2 line 11.
+# Extension payment = $1,500 -> Schedule 3 line 10; line 15 = $4,222 -> 1040 line 31.
+
+tax_year 2025;
+
+record taxpayer {
+    status     = mfj;
+    dob        = 1984-03-14;
+    first_name = "Morgan";
+    last_name  = "Keller";
+    ssn        = "000-00-5101";
+    address    = "880 Cedar Crest Ln";
+    city       = "Cary";
+    state      = "NC";
+    zip        = "27513";
+    nc_county  = "WAKE";
+}
+
+record spouse {
+    dob        = 1986-09-22;
+    first_name = "Taylor";
+    last_name  = "Keller";
+    ssn        = "000-00-5102";
+}
+
+document w2 {
+    employer          = "Alpha Systems Corp";
+    owner             = taxpayer;
+    wages             = $130_000.00;
+    fed_withheld      = $20_000.00;
+    ss_wages          = $130_000.00;
+    ss_withheld       = $8_060.00;
+    medicare_wages    = $130_000.00;
+    medicare_withheld = $1_885.00;
+    nc_withheld       = $5_000.00;
+}
+
+document w2 {
+    employer          = "Beta Foundry LLC";
+    owner             = taxpayer;
+    wages             = $90_000.00;
+    fed_withheld      = $14_000.00;
+    ss_wages          = $90_000.00;
+    ss_withheld       = $5_580.00;
+    medicare_wages    = $90_000.00;
+    medicare_withheld = $1_305.00;
+    nc_withheld       = $3_500.00;
+}
+
+document w2 {
+    employer          = "Gamma Analytics Inc";
+    owner             = spouse;
+    wages             = $100_000.00;
+    fed_withheld      = $14_000.00;
+    ss_wages          = $100_000.00;
+    ss_withheld       = $6_200.00;
+    medicare_wages    = $100_000.00;
+    medicare_withheld = $1_450.00;
+    nc_withheld       = $4_000.00;
+}
+
+document estimated_payment {
+    authority    = federal;
+    paid_on      = 2026-04-15;
+    amount       = $1_500.00;
+    is_extension = true;
+}

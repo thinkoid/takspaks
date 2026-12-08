@@ -10,6 +10,11 @@ tax_year 2025;
 schema "us_individual.schema";
 
 const niit_rate : rational = 0.038;
+const addl_medicare_rate : rational = 0.009;
+const regular_medicare_rate : rational = 0.0145;
+const ss_max_tax_2025 : money = $10_918.20;
+const educator_expense_cap : money = $300.00;
+const student_loan_interest_cap : money = $2_500.00;
 
 table base_std_deduction (filing_status -> money) {
     single => $15_750.00;
@@ -41,6 +46,30 @@ table direct_ftc_threshold (filing_status -> money) {
     mfs    => $300.00;
     hoh    => $300.00;
     qss    => $300.00;
+}
+
+table addl_medicare_threshold (filing_status -> money) {
+    single => $200_000.00;
+    mfj    => $250_000.00;
+    mfs    => $125_000.00;
+    hoh    => $200_000.00;
+    qss    => $200_000.00;
+}
+
+table student_loan_phaseout_start (filing_status -> money) {
+    single => $85_000.00;
+    mfj    => $170_000.00;
+    mfs    => $0.00;
+    hoh    => $85_000.00;
+    qss    => $85_000.00;
+}
+
+table student_loan_phaseout_range (filing_status -> money) {
+    single => $15_000.00;
+    mfj    => $30_000.00;
+    mfs    => $1.00;
+    hoh    => $15_000.00;
+    qss    => $15_000.00;
 }
 
 brackets ordinary_rates (filing_status) {
@@ -259,13 +288,73 @@ rule sd_line22_yes : bool cite "Schedule D, line 22 (Yes)" =
 rule sd_line22_no : bool cite "Schedule D, line 22 (No)" =
     not sd_line17_yes and qualified_dividends <= $0.00;
 
+# --- Schedule 1 (Additional Income & Adjustments to Income) -----------------
+
+rule sched1_taxable_state_refund : money cite "Schedule 1, Part I, line 1" =
+    coalesce(prior_year.taxable_state_tax_refund, $0.00);
+
+rule sched1_unemployment_comp : money cite "Schedule 1, Part I, line 7 (Form 1099-G)" =
+    sum(f1099_g, unemployment_comp);
+
+rule sched1_additional_income : money cite "Schedule 1, line 10 / Form 1040, line 8" =
+    sched1_taxable_state_refund + sched1_unemployment_comp;
+
 # --- Adjusted Gross Income & Deductions -------------------------------------
 
 rule total_income : money cite "Form 1040, line 9" =
-    total_wages + taxable_interest + ordinary_dividends + capital_gain_or_loss;
+    total_wages + taxable_interest + ordinary_dividends
+    + capital_gain_or_loss + sched1_additional_income;
+
+rule taxpayer_educator_deduction : money cite "Schedule 1, line 11 (taxpayer, IRC 62(a)(2)(D))" =
+    min(educator_expense_cap, max($0.00, taxpayer.educator_expenses));
+
+rule spouse_educator_deduction : money cite "Schedule 1, line 11 (spouse, IRC 62(a)(2)(D))" =
+    if taxpayer.status == filing_status.mfj and has(spouse) then
+        min(educator_expense_cap, max($0.00, spouse.educator_expenses))
+    else
+        $0.00;
+
+rule sched1_educator_expenses : money cite "Schedule 1, Part II, line 11" =
+    taxpayer_educator_deduction + spouse_educator_deduction;
+
+rule sched1_early_withdrawal_penalty : money cite "Schedule 1, Part II, line 18 (1099-INT Box 2)" =
+    sum(f1099_int, early_withdrawal_penalty);
+
+rule sched1_other_adjustments : money cite "Schedule 1, Part II (pre-student-loan adjustments)" =
+    sched1_educator_expenses + sched1_early_withdrawal_penalty;
+
+# Separate named MAGI rule for Student Loan Interest Deduction (IRC 221).
+rule magi_student_loan : money cite "Student Loan Interest Deduction Worksheet, line 4 (IRC 221)" =
+    max($0.00, total_income - sched1_other_adjustments);
+
+rule student_loan_interest_raw : money cite "Student Loan Interest Deduction Worksheet, line 1" =
+    min(student_loan_interest_cap, max($0.00, sum(f1098_e, interest_paid)));
+
+rule student_loan_phaseout_ratio : rational cite "Student Loan Interest Deduction Worksheet, line 7" =
+    if taxpayer.status == filing_status.mfs then
+        1.0
+    else
+        clamp(
+            (magi_student_loan - lookup(student_loan_phaseout_start, taxpayer.status))
+            / lookup(student_loan_phaseout_range, taxpayer.status),
+            0.0, 1.0
+        );
+
+rule sched1_student_loan_interest : money cite "Schedule 1, Part II, line 21 (IRC 221)" =
+    if taxpayer.status == filing_status.mfs then
+        $0.00
+    else
+        max($0.00, student_loan_interest_raw
+                   - round_cent(student_loan_interest_raw * student_loan_phaseout_ratio));
+
+rule sched1_adjustments : money cite "Schedule 1, line 26 / Form 1040, line 10" =
+    sched1_other_adjustments + sched1_student_loan_interest;
+
+rule schedule_1_required : bool cite "Schedule 1 filing requirement" =
+    sched1_additional_income != $0.00 or sched1_adjustments != $0.00;
 
 rule agi : money cite "Form 1040, line 11" =
-    total_income;
+    total_income - sched1_adjustments;
 
 # Separate named MAGI rule for Form 8960 (never share one generic magi node).
 rule magi_niit : money cite "Form 8960, line 13" =
@@ -380,6 +469,35 @@ rule nonrefundable_credits : money cite "Schedule 3, line 8 / Form 1040, line 20
 rule tax_after_credits : money cite "Form 1040, line 22" =
     max($0.00, income_tax - nonrefundable_credits);
 
+# --- Additional Medicare Tax (Form 8959 & Schedule 2, Part II) --------------
+
+rule medicare_wages_total : money cite "Form 8959, lines 1, 4, and 20 (W-2 Box 5)" =
+    sum(w2, medicare_wages);
+
+rule medicare_withheld_total : money cite "Form 8959, line 19 (W-2 Box 6)" =
+    sum(w2, medicare_withheld);
+
+rule addl_medicare_threshold_amt : money cite "Form 8959, line 5" =
+    lookup(addl_medicare_threshold, taxpayer.status);
+
+rule addl_medicare_excess_wages : money cite "Form 8959, line 6" =
+    max($0.00, medicare_wages_total - addl_medicare_threshold_amt);
+
+rule addl_medicare_tax_wages : money cite "Form 8959, line 7 (IRC 3101(b)(2))" =
+    round_dollar(addl_medicare_excess_wages * addl_medicare_rate);
+
+rule addl_medicare_tax : money cite "Form 8959, line 18 / Schedule 2, line 11" =
+    addl_medicare_tax_wages;
+
+rule regular_medicare_withheld : money cite "Form 8959, line 21 (1.45% of W-2 Box 5)" =
+    round_dollar(medicare_wages_total * regular_medicare_rate);
+
+rule addl_medicare_withheld : money cite "Form 8959, lines 22 and 24 / Form 1040, line 25c" =
+    max($0.00, round_dollar(medicare_withheld_total) - regular_medicare_withheld);
+
+rule form_8959_required : bool cite "Form 8959 filing requirement" =
+    addl_medicare_excess_wages > $0.00 or addl_medicare_withheld > $0.00;
+
 # --- Net Investment Income Tax (Form 8960 & Schedule 2, Part II) ------------
 
 rule niit_cap_gain_income : money cite "Form 8960, lines 5a and 5d" =
@@ -403,27 +521,80 @@ rule niit_tax : money cite "Form 8960, line 17 / Schedule 2, line 12" =
 rule niit_required : bool cite "Form 8960 filing requirement" =
     niit_tax > $0.00;
 
+rule other_taxes : money cite "Schedule 2, line 21 / Form 1040, line 23" =
+    addl_medicare_tax + niit_tax;
+
+# --- Schedule 3, Part II (Extension Payments & Excess Social Security Tax) --
+
+require "spouse W-2 entries are only valid on Married Filing Jointly returns" =
+    taxpayer.status == filing_status.mfj
+    or count(w2 where owner == person.spouse) == 0;
+
+require "single-employer Social Security tax overwithholding (> $10,918.20) cannot be claimed on Schedule 3, line 11; request a refund from the employer (Form 843)" =
+    not any(w2, ss_withheld > ss_max_tax_2025);
+
+rule taxpayer_w2_ss_count : int cite "Taxpayer W-2 count with Social Security withholding" =
+    count(w2 where owner == person.taxpayer and ss_withheld > $0.00);
+
+rule taxpayer_ss_withheld : money cite "Taxpayer total W-2 Box 4 Social Security tax" =
+    sum(w2 where owner == person.taxpayer, ss_withheld);
+
+rule spouse_w2_ss_count : int cite "Spouse W-2 count with Social Security withholding" =
+    count(w2 where owner == person.spouse and ss_withheld > $0.00);
+
+rule spouse_ss_withheld : money cite "Spouse total W-2 Box 4 Social Security tax" =
+    sum(w2 where owner == person.spouse, ss_withheld);
+
+rule taxpayer_excess_ss : money cite "Schedule 3, line 11 (taxpayer excess OASDI)" =
+    if taxpayer_w2_ss_count >= 2 then
+        max($0.00, taxpayer_ss_withheld - ss_max_tax_2025)
+    else
+        $0.00;
+
+rule spouse_excess_ss : money cite "Schedule 3, line 11 (spouse excess OASDI)" =
+    if taxpayer.status == filing_status.mfj and spouse_w2_ss_count >= 2 then
+        max($0.00, spouse_ss_withheld - ss_max_tax_2025)
+    else
+        $0.00;
+
+rule excess_ss_tax : money cite "Schedule 3, Part II, line 11" =
+    taxpayer_excess_ss + spouse_excess_ss;
+
+rule fed_extension_payments : money cite "Schedule 3, Part II, line 10 (Form 4868)" =
+    sum(estimated_payment where authority == payment_jurisdiction.federal and is_extension,
+        amount);
+
+rule sched3_other_payments : money cite "Schedule 3, line 15 / Form 1040, line 31" =
+    round_dollar(fed_extension_payments) + round_dollar(excess_ss_tax);
+
 # --- Total Tax, Payments, Refund, Amount Owed -------------------------------
 
 rule total_tax : money cite "Form 1040, line 24" =
-    tax_after_credits + niit_tax;
+    tax_after_credits + other_taxes;
 
 rule w2_withheld : money cite "Form 1040, line 25a" =
     sum(w2, fed_withheld);
 
 rule f1099_withheld : money cite "Form 1040, line 25b" =
     sum(f1099_int, fed_withheld)
-    + sum(f1099_div, fed_withheld);
+    + sum(f1099_div, fed_withheld)
+    + sum(f1099_g, fed_withheld);
+
+rule other_forms_withheld : money cite "Form 1040, line 25c (Form 8959, line 24)" =
+    addl_medicare_withheld;
 
 rule total_withheld : money cite "Form 1040, line 25d" =
-    w2_withheld + f1099_withheld;
+    w2_withheld + f1099_withheld + other_forms_withheld;
 
 rule estimated_payments : money cite "Form 1040, line 26" =
-    sum(estimated_payment where authority == payment_jurisdiction.federal,
+    sum(estimated_payment where authority == payment_jurisdiction.federal and not is_extension,
         amount);
 
+rule total_other_payments : money cite "Form 1040, line 32" =
+    sched3_other_payments;
+
 rule total_payments : money cite "Form 1040, line 33" =
-    round_dollar(total_withheld) + round_dollar(estimated_payments);
+    round_dollar(total_withheld) + round_dollar(estimated_payments) + total_other_payments;
 
 rule overpayment : money cite "Form 1040, line 34" =
     max($0.00, total_payments - total_tax);
@@ -439,7 +610,9 @@ form "1040" {
     "3a"  = round_dollar(qualified_dividends);
     "3b"  = round_dollar(ordinary_dividends);
     "7a"  = round_dollar(capital_gain_or_loss);
+    "8"   = round_dollar(sched1_additional_income);
     "9"   = round_dollar(total_income);
+    "10"  = round_dollar(sched1_adjustments);
     "11a" = round_dollar(agi);
     "11b" = round_dollar(agi);
     "12e" = standard_deduction;
@@ -450,16 +623,29 @@ form "1040" {
     "20"  = nonrefundable_credits;
     "21"  = nonrefundable_credits;
     "22"  = tax_after_credits;
-    "23"  = niit_tax;
+    "23"  = other_taxes;
     "24"  = total_tax;
     "25a" = round_dollar(w2_withheld);
     "25b" = round_dollar(f1099_withheld);
+    "25c" = other_forms_withheld;
     "25d" = round_dollar(total_withheld);
     "26"  = round_dollar(estimated_payments);
+    "31"  = sched3_other_payments;
+    "32"  = total_other_payments;
     "33"  = total_payments;
     "34"  = overpayment;
     "35a" = overpayment;
     "37"  = amount_owed;
+}
+
+form "Schedule 1" {
+    "1"  = round_dollar(sched1_taxable_state_refund);
+    "7"  = round_dollar(sched1_unemployment_comp);
+    "10" = round_dollar(sched1_additional_income);
+    "11" = round_dollar(sched1_educator_expenses);
+    "18" = round_dollar(sched1_early_withdrawal_penalty);
+    "21" = round_dollar(sched1_student_loan_interest);
+    "26" = round_dollar(sched1_adjustments);
 }
 
 form "Schedule B" {
@@ -495,13 +681,31 @@ form "Schedule D" {
 }
 
 form "Schedule 2" {
+    "11" = addl_medicare_tax;
     "12" = niit_tax;
-    "21" = niit_tax;
+    "21" = other_taxes;
 }
 
 form "Schedule 3" {
-    "1" = foreign_tax_credit;
-    "8" = nonrefundable_credits;
+    "1"  = foreign_tax_credit;
+    "8"  = nonrefundable_credits;
+    "10" = round_dollar(fed_extension_payments);
+    "11" = round_dollar(excess_ss_tax);
+    "15" = sched3_other_payments;
+}
+
+form "8959" {
+    "1"  = if form_8959_required then round_dollar(medicare_wages_total) else $0.00;
+    "4"  = if form_8959_required then round_dollar(medicare_wages_total) else $0.00;
+    "5"  = if form_8959_required then addl_medicare_threshold_amt else $0.00;
+    "6"  = if form_8959_required then round_dollar(addl_medicare_excess_wages) else $0.00;
+    "7"  = addl_medicare_tax_wages;
+    "18" = addl_medicare_tax;
+    "19" = if form_8959_required then round_dollar(medicare_withheld_total) else $0.00;
+    "20" = if form_8959_required then round_dollar(medicare_wages_total) else $0.00;
+    "21" = if form_8959_required then regular_medicare_withheld else $0.00;
+    "22" = addl_medicare_withheld;
+    "24" = addl_medicare_withheld;
 }
 
 form "8960" {
