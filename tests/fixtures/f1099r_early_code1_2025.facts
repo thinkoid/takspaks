@@ -1,0 +1,18 @@
+# Synthetic 2025 fail-fast fixture: Form 1099-R early distribution (code 1)
+# triggers 10% additional tax on Form 5329 -> must fail fast.
+
+tax_year 2025;
+
+record taxpayer {
+    status = single;
+    dob    = 1988-11-03;
+}
+
+document f1099_r {
+    payer              = "Synthetic 401k Custodian";
+    gross_distribution = $10_000.00;
+    taxable_amount     = $10_000.00;
+    plan_kind          = pension;
+    distribution_code  = "1";
+    fed_withheld       = $2_000.00;
+}

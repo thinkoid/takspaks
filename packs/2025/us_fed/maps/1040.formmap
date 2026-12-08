@@ -48,6 +48,12 @@ form_map "1040" {
     line "2b"  => "topmostSubform[0].Page1[0].f1_59[0]" format whole_dollars omit_zero;
     line "3a"  => "topmostSubform[0].Page1[0].f1_60[0]" format whole_dollars omit_zero;
     line "3b"  => "topmostSubform[0].Page1[0].f1_61[0]" format whole_dollars omit_zero;
+    line "4a"  => "topmostSubform[0].Page1[0].f1_62[0]" format whole_dollars omit_zero;
+    line "4b"  => "topmostSubform[0].Page1[0].f1_63[0]" format whole_dollars omit_zero;
+    line "5a"  => "topmostSubform[0].Page1[0].f1_65[0]" format whole_dollars omit_zero;
+    line "5b"  => "topmostSubform[0].Page1[0].f1_66[0]" format whole_dollars omit_zero;
+    line "6a"  => "topmostSubform[0].Page1[0].f1_68[0]" format whole_dollars omit_zero;
+    line "6b"  => "topmostSubform[0].Page1[0].f1_69[0]" format whole_dollars omit_zero;
     line "7a"  => "topmostSubform[0].Page1[0].f1_70[0]" format whole_dollars omit_zero;
     line "8"   => "topmostSubform[0].Page1[0].f1_72[0]" format whole_dollars omit_zero;
     line "9"   => "topmostSubform[0].Page1[0].f1_73[0]" format whole_dollars;
@@ -65,6 +71,7 @@ form_map "1040" {
 
     line "12e" => "topmostSubform[0].Page2[0].f2_02[0]" format whole_dollars;
     line "13a" => "topmostSubform[0].Page2[0].f2_03[0]" format whole_dollars omit_zero;
+    line "13b" => "topmostSubform[0].Page2[0].f2_04[0]" format whole_dollars omit_zero;
     line "14"  => "topmostSubform[0].Page2[0].f2_05[0]" format whole_dollars;
     line "15"  => "topmostSubform[0].Page2[0].f2_06[0]" format whole_dollars;
     line "16"  => "topmostSubform[0].Page2[0].f2_08[0]" format whole_dollars;

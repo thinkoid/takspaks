@@ -18,5 +18,8 @@ form_map "D-400 Schedule S" {
 
     # Part B — Deductions From Federal Adjusted Gross Income (PDF pages 2-3)
     line "18" => "y_d400schswf_li18_good" format whole_dollars_plain omit_zero;
+    line "19" => "y_d400schswf_li19_good" format whole_dollars_plain omit_zero;
+    line "20" => "y_d400schswf_li20_good" format whole_dollars_plain omit_zero;
+    line "21" => "y_d400schswf_li21_good" format whole_dollars_plain omit_zero;
     line "41" => "y_d400schswf_li41_good" format whole_dollars_plain omit_zero;
 }

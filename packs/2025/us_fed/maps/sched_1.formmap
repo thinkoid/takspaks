@@ -23,6 +23,7 @@ form_map "Schedule 1" {
     line "13" => "topmostSubform[0].Page2[0].f2_03[0]" format whole_dollars omit_zero;
     line "15" => "topmostSubform[0].Page2[0].f2_05[0]" format whole_dollars omit_zero;
     line "18" => "topmostSubform[0].Page2[0].f2_08[0]" format whole_dollars omit_zero;
+    line "20" => "topmostSubform[0].Page2[0].f2_12[0]" format whole_dollars omit_zero;
     line "21" => "topmostSubform[0].Page2[0].f2_13[0]" format whole_dollars omit_zero;
     line "26" => "topmostSubform[0].Page2[0].f2_30[0]" format whole_dollars omit_zero;
 }

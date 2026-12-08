@@ -31,8 +31,23 @@ rule nc_additions : money cite "NC D-400 Schedule S, Part A / line 7" =
 rule nc_adjusted_gross_plus : money cite "NC D-400, line 8" =
     fed_agi + nc_additions;
 
-rule nc_deductions : money cite "NC D-400 Schedule S, Part B / line 9" =
+rule nc_sched_s_treasury : money cite "NC D-400 Schedule S, Part B, line 18" =
     round_dollar(sum(f1099_int, us_treasury_interest));
+
+rule nc_sched_s_ss : money cite "NC D-400 Schedule S, Part B, line 19 (taxable SS benefits)" =
+    round_dollar(federal.taxable_ss_benefits);
+
+rule nc_sched_s_bailey : money cite "NC D-400 Schedule S, Part B, line 20 (Bailey Settlement)" =
+    round_dollar(sum(f1099_r where nc_bailey_exempt, taxable_amount));
+
+rule nc_sched_s_uniformed : money cite "NC D-400 Schedule S, Part B, line 21 (Uniformed Services)" =
+    round_dollar(sum(f1099_r where nc_uniformed_exempt and not nc_bailey_exempt, taxable_amount));
+
+rule nc_deductions : money cite "NC D-400 Schedule S, Part B / line 9" =
+    nc_sched_s_treasury
+    + nc_sched_s_ss
+    + nc_sched_s_bailey
+    + nc_sched_s_uniformed;
 
 rule nc_standard_deduction : money cite "NC D-400, line 11 (standard deduction)" =
     if taxpayer.status == filing_status.mfs and taxpayer.mfs_spouse_itemizes then
@@ -151,6 +166,7 @@ rule nc_withheld : money cite "NC D-400, line 20a" =
         + sum(f1099_div, nc_withheld)
         + sum(f1099_g, nc_withheld)
         + sum(f1099_nec, nc_withheld)
+        + sum(f1099_r, nc_withheld)
     );
 
 rule nc_estimated_payments : money cite "NC D-400, line 21a" =
@@ -209,6 +225,9 @@ form "D-400 Schedule A" {
 form "D-400 Schedule S" {
     "1"  = nc_additions;
     "16" = nc_additions;
-    "18" = nc_deductions;
+    "18" = nc_sched_s_treasury;
+    "19" = nc_sched_s_ss;
+    "20" = nc_sched_s_bailey;
+    "21" = nc_sched_s_uniformed;
     "41" = nc_deductions;
 }

@@ -100,8 +100,8 @@ NC_RULES="${REPO_ROOT}/packs/2025/us_nc/rules/us_nc_2025.rules"
 if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
         --rules "${FED_RULES}" --rules "${NC_RULES}" \
         --validate-map "${REPO_ROOT}/packs/2025" > "${WORK}/val_maps.txt" 2>&1; then
-    if grep -q "Validated 18 form maps: OK" "${WORK}/val_maps.txt"; then
-        pass "static formmap validation (18 form maps)"
+    if grep -q "Validated 20 form maps: OK" "${WORK}/val_maps.txt"; then
+        pass "static formmap validation (20 form maps)"
     else
         cat "${WORK}/val_maps.txt" >&2
         fail "unexpected --validate-map summary"
@@ -192,6 +192,9 @@ check_golden "dependents_ctc_nc_child_2025" "${REPO_ROOT}/tests/fixtures/depende
 check_golden "dependents_actc_refundable_2025" "${REPO_ROOT}/tests/fixtures/dependents_actc_refundable_2025.facts"
 check_golden "se_consult_qbi_2025" "${REPO_ROOT}/tests/fixtures/se_consult_qbi_2025.facts"
 check_golden "w2_plus_se_ss_cap_2025" "${REPO_ROOT}/tests/fixtures/w2_plus_se_ss_cap_2025.facts"
+check_golden "retirement_ssa_pub590a_2025" "${REPO_ROOT}/tests/fixtures/retirement_ssa_pub590a_2025.facts"
+check_golden "sched1a_tips_ot_car_2025" "${REPO_ROOT}/tests/fixtures/sched1a_tips_ot_car_2025.facts"
+check_golden "form1116_ftc_2025" "${REPO_ROOT}/tests/fixtures/form1116_ftc_2025.facts"
 
 ###### 4. Fail-fast boundary checks (Direct FTC & single-employer SS overwithholding)
 
@@ -239,6 +242,17 @@ elif grep -q "Form 8995-A" "${WORK}/qbi_over.err"; then
 else
     cat "${WORK}/qbi_over.err" >&2
     fail "qbi_over_threshold_2025 failed without Form 8995-A diagnostic"
+fi
+
+if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+        --facts "${REPO_ROOT}/tests/fixtures/f1099r_early_code1_2025.facts" \
+        --rules "${FED_RULES}" > "${WORK}/f1099r_early.out" 2>"${WORK}/f1099r_early.err"; then
+    fail "f1099r_early_code1_2025 should have failed fast"
+elif grep -q "Form 5329" "${WORK}/f1099r_early.err"; then
+    pass "fail-fast: f1099r_early_code1_2025"
+else
+    cat "${WORK}/f1099r_early.err" >&2
+    fail "f1099r_early_code1_2025 failed without Form 5329 diagnostic"
 fi
 
 ###### 5. tools/fetch-templates.sh --check offline verification
@@ -534,6 +548,66 @@ if [ -n "${TEMPLATES_DIR}" ] && [ -d "${TEMPLATES_DIR}" ]; then
     else
         cat "${WORK}/w2se_fill.err" >&2
         fail "live PDF packet fill failed for w2_plus_se_ss_cap_2025"
+    fi
+
+    RET_OUT="${WORK}/packet_ret_2025"
+    mkdir -p "${RET_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/retirement_ssa_pub590a_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${RET_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/ret_fill.err"; then
+        RET_COUNT=$(find "${RET_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${RET_COUNT}" -eq 5 ]; then
+            pass "live PDF packet fill (retirement_ssa_pub590a_2025 -> 5 PDFs)"
+        else
+            fail "expected 5 filled PDFs for retirement_ssa_pub590a_2025, got ${RET_COUNT}"
+        fi
+    else
+        cat "${WORK}/ret_fill.err" >&2
+        fail "live PDF packet fill failed for retirement_ssa_pub590a_2025"
+    fi
+
+    S1A_OUT="${WORK}/packet_s1a_2025"
+    mkdir -p "${S1A_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/sched1a_tips_ot_car_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${S1A_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/s1a_fill.err"; then
+        S1A_COUNT=$(find "${S1A_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${S1A_COUNT}" -eq 3 ]; then
+            pass "live PDF packet fill (sched1a_tips_ot_car_2025 -> 3 PDFs)"
+        else
+            fail "expected 3 filled PDFs for sched1a_tips_ot_car_2025, got ${S1A_COUNT}"
+        fi
+    else
+        cat "${WORK}/s1a_fill.err" >&2
+        fail "live PDF packet fill failed for sched1a_tips_ot_car_2025"
+    fi
+
+    F1116_OUT="${WORK}/packet_1116_2025"
+    mkdir -p "${F1116_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/form1116_ftc_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${F1116_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/f1116_fill.err"; then
+        F1116_COUNT=$(find "${F1116_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${F1116_COUNT}" -eq 6 ]; then
+            pass "live PDF packet fill (form1116_ftc_2025 -> 6 PDFs)"
+        else
+            fail "expected 6 filled PDFs for form1116_ftc_2025, got ${F1116_COUNT}"
+        fi
+    else
+        cat "${WORK}/f1116_fill.err" >&2
+        fail "live PDF packet fill failed for form1116_ftc_2025"
     fi
 
     # Verify native taks CLI --verify-pack and direct --pack evaluation + 9-PDF fill (reverse order!).

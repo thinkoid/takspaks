@@ -1,0 +1,62 @@
+# Synthetic 2025 NC retiree fixture exercising:
+#   - Form 1099-R IRA distribution (1040 lines 4a/4b = $15,000) and NC Bailey
+#     Settlement pension (1040 lines 5a/5b = $18,000; NC Schedule S line 20 = $18,000)
+#   - Form SSA-1099 Social Security benefits (1040 line 6a = $24,000, line 6b = $20,400;
+#     100% exempt on NC D-400 Schedule S line 19 = $20,400)
+#   - Pub. 590-A Appendix B (Traditional IRA + SSA-1099): age-50+ $8,000 limit,
+#     magi_ira = $83,400 in 2025 Single $79k-$89k phaseout -> $4,480 deduction
+#     (Schedule 1 line 20)
+#   - 2025 Schedule 1-A Part V Enhanced Deduction for Seniors: AGI $78,920 > $75,000
+#     by $3,920 -> 6% reduction ($235) -> $5,765 deduction (1040 line 13b)
+
+tax_year 2025;
+
+record taxpayer {
+    status     = single;
+    dob        = 1958-06-15;
+    first_name = "Evelyn";
+    last_name  = "Brooks";
+    ssn        = "000-00-7101";
+    address    = "204 Dogwood Ln";
+    city       = "Asheville";
+    state      = "NC";
+    zip        = "28801";
+    nc_county  = "BUNCO";
+}
+
+record ira {
+    taxpayer_trad_contrib    = $5_000.00;
+    taxpayer_covered_at_work = true;
+}
+
+document w2 {
+    employer     = "Blue Ridge Community College";
+    wages        = $30_000.00;
+    fed_withheld = $4_000.00;
+    nc_withheld  = $1_000.00;
+}
+
+document f1099_r {
+    payer              = "Synthetic Fidelity IRA";
+    gross_distribution = $15_000.00;
+    taxable_amount     = $15_000.00;
+    plan_kind          = ira;
+    distribution_code  = "7";
+    fed_withheld       = $1_500.00;
+    nc_withheld        = $500.00;
+}
+
+document f1099_r {
+    payer              = "NC Teachers and State Employees Retirement";
+    gross_distribution = $18_000.00;
+    taxable_amount     = $18_000.00;
+    plan_kind          = pension;
+    distribution_code  = "7";
+    fed_withheld       = $1_800.00;
+    nc_bailey_exempt   = true;
+}
+
+document ssa_1099 {
+    net_benefits = $24_000.00;
+    fed_withheld = $1_200.00;
+}

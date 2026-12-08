@@ -1,0 +1,58 @@
+# Official 2025 IRS Form 1116 (Foreign Tax Credit — Passive Category) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f1116--2025.pdf
+# Verified against PDF metadata: Title "2025 Form 1116", Created 2026-01-06 (Cat. No. 11440U).
+
+form_map "1116" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "2575162f86c37297265c28d3d23ff1d99e06b2b1aeeadf396f5d6e798a8cffc5";
+    active_when rule form_1116_required;
+
+    # Header (Page 1)
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_02[0]";
+    check rule form_1116_required => "topmostSubform[0].Page1[0].LineC-D_ReadOrder[0].c1_1[0]" on "/3";
+    const "United States" => "topmostSubform[0].Page1[0].f1_03[0]";
+
+    # Part I — Taxable Income or Loss From Sources Outside the United States (Col A + Total)
+    rule f1116_country => "topmostSubform[0].Page1[0].Table_Part1_LinesI-1a[0].Rowi[0].f1_04[0]";
+    line "1a_a" => "topmostSubform[0].Page1[0].Table_Part1_LinesI-1a[0].Line1a[0].ColA[0].f1_10[0]" format whole_dollars;
+    line "1a"   => "topmostSubform[0].Page1[0].f1_13[0]" format whole_dollars;
+    line "2_a"  => "topmostSubform[0].Page1[0].Table_Part1_Lines2-6[0].Line2[0].f1_14[0]"  format whole_dollars omit_zero;
+    line "3a_a" => "topmostSubform[0].Page1[0].Table_Part1_Lines2-6[0].Line3a[0].f1_17[0]" format whole_dollars omit_zero;
+    line "3c_a" => "topmostSubform[0].Page1[0].Table_Part1_Lines2-6[0].Line3c[0].f1_23[0]" format whole_dollars omit_zero;
+    line "3d_a" => "topmostSubform[0].Page1[0].Table_Part1_Lines2-6[0].Line3d[0].f1_26[0]" format whole_dollars;
+    line "3e_a" => "topmostSubform[0].Page1[0].Table_Part1_Lines2-6[0].Line3e[0].f1_29[0]" format whole_dollars;
+    line "3f_a" => "topmostSubform[0].Page1[0].Table_Part1_Lines2-6[0].Line3f[0].f1_32[0]" format decimal4;
+    line "3g_a" => "topmostSubform[0].Page1[0].Table_Part1_Lines2-6[0].Line3g[0].f1_35[0]" format whole_dollars omit_zero;
+    line "4a_a" => "topmostSubform[0].Page1[0].Table_Part1_Lines2-6[0].Line4a[0].f1_38[0]" format whole_dollars omit_zero;
+    line "6_a"  => "topmostSubform[0].Page1[0].Table_Part1_Lines2-6[0].Line6[0].f1_47[0]"  format whole_dollars;
+    line "6"    => "topmostSubform[0].Page1[0].f1_50[0]" format whole_dollars;
+    line "7"    => "topmostSubform[0].Page1[0].f1_51[0]" format whole_dollars_parens;
+
+    # Part II — Foreign Taxes Paid or Accrued (Row A + Total)
+    check rule form_1116_required => "topmostSubform[0].Page1[0].Part2[0].ActiveHeaderElements[0].c1_3[0]" on "/1";
+    rule f1116_date_paid => "topmostSubform[0].Page1[0].Table_Part2[0].RowA[0].f1_52[0]";
+    line "A_q" => "topmostSubform[0].Page1[0].Table_Part2[0].RowA[0].f1_57[0]" format whole_dollars omit_zero;
+    line "A_u" => "topmostSubform[0].Page1[0].Table_Part2[0].RowA[0].f1_61[0]" format whole_dollars omit_zero;
+    line "8"   => "topmostSubform[0].Page1[0].f1_82[0]" format whole_dollars;
+
+    # Part III — Figuring the Credit (Page 2)
+    line "9"  => "topmostSubform[0].Page2[0].Line9_ReadOrder[0].f2_01[0]" format whole_dollars;
+    line "10" => "topmostSubform[0].Page2[0].f2_02[0]" format whole_dollars omit_zero;
+    line "11" => "topmostSubform[0].Page2[0].f2_03[0]" format whole_dollars;
+    line "14" => "topmostSubform[0].Page2[0].f2_06[0]" format whole_dollars;
+    line "15" => "topmostSubform[0].Page2[0].Line15_ReadOrder[0].f2_07[0]" format whole_dollars_parens;
+    line "17" => "topmostSubform[0].Page2[0].f2_09[0]" format whole_dollars_parens;
+    line "18" => "topmostSubform[0].Page2[0].f2_10[0]" format whole_dollars;
+    line "19" => "topmostSubform[0].Page2[0].f2_11[0]" format decimal4;
+    line "20" => "topmostSubform[0].Page2[0].f2_12[0]" format whole_dollars;
+    line "21" => "topmostSubform[0].Page2[0].f2_13[0]" format whole_dollars;
+    line "23" => "topmostSubform[0].Page2[0].f2_15[0]" format whole_dollars;
+    line "24" => "topmostSubform[0].Page2[0].f2_16[0]" format whole_dollars;
+
+    # Part IV — Summary of Separate Credits (Passive Category -> Schedule 3, line 1)
+    line "27" => "topmostSubform[0].Page2[0].f2_19[0]" format whole_dollars;
+    line "32" => "topmostSubform[0].Page2[0].f2_24[0]" format whole_dollars;
+    line "33" => "topmostSubform[0].Page2[0].f2_25[0]" format whole_dollars;
+    line "35" => "topmostSubform[0].Page2[0].f2_27[0]" format whole_dollars;
+}

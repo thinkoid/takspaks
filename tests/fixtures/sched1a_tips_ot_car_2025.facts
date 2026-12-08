@@ -1,0 +1,37 @@
+# Synthetic 2025 fixture exercising Schedule 1-A Parts II, III, and IV:
+#   - Single worker, AGI $112,500
+#   - Part II (No Tax on Tips): $10,000 (below $150k threshold -> $10,000)
+#   - Part III (No Tax on Overtime): $14,000 capped at $12,500 (below $150k -> $12,500)
+#   - Part IV (No Tax on Car Loan Interest): $4,500, MAGI $112,500 exceeds $100,000
+#     by $12,500 -> ceiling(12.5) = 13 steps x $200 = $2,600 reduction -> $1,900
+#   - Total Schedule 1-A line 38 = $24,400 -> Form 1040 line 13b
+#   - NC D-400 starts from Federal AGI ($112,500), excluding Schedule 1-A deductions
+
+tax_year 2025;
+
+record taxpayer {
+    status     = single;
+    dob        = 1990-07-20;
+    first_name = "Samira";
+    last_name  = "Ortiz";
+    ssn        = "000-00-7201";
+    address    = "755 Hawthorne St";
+    city       = "Charlotte";
+    state      = "NC";
+    zip        = "28204";
+    nc_county  = "MECKL";
+}
+
+record sched1a {
+    qualified_tips_w2     = $10_000.00;
+    qualified_overtime_w2 = $14_000.00;
+    vehicle_1_vin         = "1hgcm82633a004352";
+    vehicle_1_interest    = $4_500.00;
+}
+
+document w2 {
+    employer     = "Queen City Hospitality Group";
+    wages        = $112_500.00;
+    fed_withheld = $15_000.00;
+    nc_withheld  = $4_500.00;
+}

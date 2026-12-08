@@ -32,6 +32,15 @@ const actc_cap_per_child_2025 : money = $1_700.00;
 const actc_earned_income_floor : money = $2_500.00;
 const actc_earned_income_rate : rational = 0.15;
 const ctc_phaseout_rate : rational = 0.05;
+const ira_limit_under_50_2025 : money = $7_000.00;
+const ira_limit_50_plus_2025 : money = $8_000.00;
+const ira_phaseout_floor : money = $200.00;
+const sched1a_tips_cap : money = $25_000.00;
+const sched1a_vehicle_cap : money = $10_000.00;
+const sched1a_senior_base : money = $6_000.00;
+const sched1a_senior_phaseout_rate : rational = 0.06;
+const f1116_interest_exempt_threshold : money = $5_000.00;
+const f1116_qdiv_adjust_exception_cap : money = $20_000.00;
 
 table base_std_deduction (filing_status -> money) {
     single => $15_750.00;
@@ -134,6 +143,38 @@ table qbi_8995_threshold (filing_status -> money) {
     qss    => $197_300.00;
 }
 
+table sched1a_tips_ot_threshold (filing_status -> money) {
+    single => $150_000.00;
+    mfj    => $300_000.00;
+    mfs    => $150_000.00;
+    hoh    => $150_000.00;
+    qss    => $150_000.00;
+}
+
+table sched1a_overtime_cap (filing_status -> money) {
+    single => $12_500.00;
+    mfj    => $25_000.00;
+    mfs    => $12_500.00;
+    hoh    => $12_500.00;
+    qss    => $12_500.00;
+}
+
+table sched1a_vehicle_threshold (filing_status -> money) {
+    single => $100_000.00;
+    mfj    => $200_000.00;
+    mfs    => $100_000.00;
+    hoh    => $100_000.00;
+    qss    => $100_000.00;
+}
+
+table sched1a_senior_threshold (filing_status -> money) {
+    single => $75_000.00;
+    mfj    => $150_000.00;
+    mfs    => $75_000.00;
+    hoh    => $75_000.00;
+    qss    => $75_000.00;
+}
+
 brackets ordinary_rates (filing_status) {
     single: $0.00 .. $11_925.00 => 0.10,
             $11_925.00 .. $48_475.00 => 0.12,
@@ -206,6 +247,26 @@ rule qualified_dividends : money cite "Form 1040, line 3a" =
 
 rule ordinary_dividends : money cite "Form 1040, line 3b" =
     sum(f1099_div, ordinary_dividends);
+
+# --- Retirement Distributions (Form 1099-R -> Form 1040 lines 4a-5b) --------
+
+require "1099-R early distribution (code 1) triggers 10% additional tax; Form 5329 is not yet supported" =
+    not any(f1099_r, distribution_code == "1");
+
+rule ira_distributions_gross : money cite "Form 1040, line 4a (1099-R IRA/SEP/SIMPLE)" =
+    sum(f1099_r where plan_kind == retirement_plan_kind.ira, gross_distribution);
+
+rule ira_distributions_taxable : money cite "Form 1040, line 4b" =
+    sum(f1099_r where plan_kind == retirement_plan_kind.ira, taxable_amount);
+
+rule pension_distributions_gross : money cite "Form 1040, line 5a (1099-R Pensions/Annuities)" =
+    sum(f1099_r where plan_kind == retirement_plan_kind.pension, gross_distribution);
+
+rule pension_distributions_taxable : money cite "Form 1040, line 5b" =
+    sum(f1099_r where plan_kind == retirement_plan_kind.pension, taxable_amount);
+
+rule ss_benefits_total : money cite "Form 1040, line 6a (Form SSA-1099 Box 5)" =
+    sum(ssa_1099, net_benefits);
 
 # --- Schedule B (Interest & Ordinary Dividends > $1,500 / Foreign Accounts) -
 
@@ -610,10 +671,11 @@ rule sched1_additional_income : money cite "Schedule 1, line 10 / Form 1040, lin
     + sched1_unemployment_comp
     + sched1_other_income;
 
-# --- Adjusted Gross Income & Deductions -------------------------------------
+# --- Adjusted Gross Income, Pub. 590-A Loop (SSA-1099 + Traditional IRA) ----
 
-rule total_income : money cite "Form 1040, line 9" =
+rule pre_ss_total_income : money cite "Form 1040 income before Social Security benefits" =
     total_wages + taxable_interest + ordinary_dividends
+    + ira_distributions_taxable + pension_distributions_taxable
     + capital_gain_or_loss + sched1_additional_income;
 
 rule taxpayer_educator_deduction : money cite "Schedule 1, line 11 (taxpayer, IRC 62(a)(2)(D))" =
@@ -637,11 +699,175 @@ rule sched1_se_tax_deduction : money cite "Schedule 1, Part II, line 15 (Schedul
 rule sched1_early_withdrawal_penalty : money cite "Schedule 1, Part II, line 18 (1099-INT Box 2)" =
     sum(f1099_int, early_withdrawal_penalty);
 
-rule sched1_other_adjustments : money cite "Schedule 1, Part II (pre-student-loan adjustments)" =
+rule pre_ira_adjustments : money cite "Schedule 1, Part II adjustments before IRA & student loan" =
     sched1_educator_expenses
     + sched1_hsa_deduction
     + sched1_se_tax_deduction
     + sched1_early_withdrawal_penalty;
+
+# IRS Pub. 590-A Appendix B breaks the circular dependency between taxable
+# Social Security benefits (IRC 86) and Traditional IRA deduction (IRC 219)
+# into a strict 3-step acyclic sequence:
+#   Worksheet 1 -> tentative taxable SS without IRA deduction -> magi_ira
+#   Worksheet 2 -> allowed Traditional IRA deduction (Schedule 1, line 20)
+#   Worksheet 3 -> final taxable SS with IRA deduction subtracted (1040, 6b)
+
+rule ss_mfs_together : bool cite "IRC 86(c)(1)(C) (MFS lived with spouse)" =
+    taxpayer.status == filing_status.mfs and not taxpayer.mfs_lived_apart_all_year;
+
+rule ss_base1 : money cite "IRC 86(c)(1) base amount" =
+    if ss_mfs_together then $0.00
+    else if taxpayer.status == filing_status.mfj then $32_000.00
+    else $25_000.00;
+
+rule ss_base2 : money cite "IRC 86(c)(2) adjusted base amount" =
+    if ss_mfs_together then $0.00
+    else if taxpayer.status == filing_status.mfj then $44_000.00
+    else $34_000.00;
+
+rule ss_provisional_tentative : money cite "Pub. 590-A Appendix B, Worksheet 1 provisional income" =
+    pre_ss_total_income + tax_exempt_interest
+    + round_cent(ss_benefits_total * 0.50)
+    - pre_ira_adjustments;
+
+rule ss_taxable_tentative : money cite "Pub. 590-A Appendix B, Worksheet 1 tentative taxable SS" =
+    if ss_benefits_total <= $0.00 then
+        $0.00
+    else if ss_mfs_together then
+        round_cent(min(ss_benefits_total * 0.85, max($0.00, ss_provisional_tentative) * 0.85))
+    else if ss_provisional_tentative <= ss_base1 then
+        $0.00
+    else if ss_provisional_tentative <= ss_base2 then
+        round_cent(min(ss_benefits_total * 0.50, (ss_provisional_tentative - ss_base1) * 0.50))
+    else
+        round_cent(
+            min(
+                ss_benefits_total * 0.85,
+                (ss_provisional_tentative - ss_base2) * 0.85
+                + min(ss_benefits_total * 0.50, (ss_base2 - ss_base1) * 0.50)
+            )
+        );
+
+# Separate named MAGI rule for Traditional IRA deduction (IRC 219 / Pub. 590-A).
+rule magi_ira : money cite "Pub. 590-A Worksheet 1-1 / Appendix B Worksheet 1 (IRA MAGI)" =
+    max($0.00, pre_ss_total_income + ss_taxable_tentative - pre_ira_adjustments);
+
+rule ira_tp_max_contrib : money cite "2025 IRA annual limit (taxpayer, Notice 2024-80)" =
+    if age_on(taxpayer.dob, 2025-12-31) >= 50 then ira_limit_50_plus_2025 else ira_limit_under_50_2025;
+
+rule ira_sp_max_contrib : money cite "2025 IRA annual limit (spouse, Notice 2024-80)" =
+    if taxpayer.status == filing_status.mfj and has(spouse) then
+        (if age_on(spouse.dob, 2025-12-31) >= 50 then ira_limit_50_plus_2025 else ira_limit_under_50_2025)
+    else
+        $0.00;
+
+rule ira_tp_contrib : money cite "Taxpayer Traditional IRA contribution" =
+    if has(ira) then max($0.00, ira.taxpayer_trad_contrib) else $0.00;
+
+rule ira_sp_contrib : money cite "Spouse Traditional IRA contribution" =
+    if has(ira) then max($0.00, ira.spouse_trad_contrib) else $0.00;
+
+rule ira_taxable_comp : money cite "IRC 219(f)(1) taxable compensation" =
+    max($0.00, total_wages + max($0.00, sched_c_net_profit - se_tax_deduction));
+
+require "spouse Traditional IRA contribution is only valid on Married Filing Jointly returns" =
+    taxpayer.status == filing_status.mfj or ira_sp_contrib == $0.00;
+
+require "Traditional IRA contribution exceeds 2025 annual or compensation limit; excess IRA contributions require Form 5329 (not yet supported)" =
+    ira_tp_contrib <= ira_tp_max_contrib
+    and ira_sp_contrib <= ira_sp_max_contrib
+    and (ira_tp_contrib + ira_sp_contrib) <= ira_taxable_comp;
+
+rule ira_tp_covered : bool cite "Taxpayer covered by workplace retirement plan" =
+    has(ira) and ira.taxpayer_covered_at_work;
+
+rule ira_sp_covered : bool cite "Spouse covered by workplace retirement plan" =
+    has(ira) and ira.spouse_covered_at_work;
+
+rule ira_tp_phaseout_applies : bool cite "IRC 219(g) phaseout applies to taxpayer" =
+    ira_tp_covered
+    or (taxpayer.status == filing_status.mfj and ira_sp_covered)
+    or (ss_mfs_together and ira_sp_covered);
+
+rule ira_tp_phaseout_start : money cite "2025 IRA MAGI phaseout start (taxpayer, Notice 2024-80)" =
+    if ss_mfs_together then $0.00
+    else if taxpayer.status == filing_status.mfj then
+        (if ira_tp_covered then $126_000.00 else $236_000.00)
+    else
+        $79_000.00;
+
+rule ira_tp_phaseout_width : money cite "2025 IRA MAGI phaseout width (taxpayer)" =
+    if taxpayer.status == filing_status.mfj and ira_tp_covered then $20_000.00 else $10_000.00;
+
+rule ira_tp_deductible_limit : money cite "Pub. 590-A Worksheet 2 taxpayer IRA deduction limit" =
+    if not ira_tp_phaseout_applies or magi_ira <= ira_tp_phaseout_start then
+        ira_tp_max_contrib
+    else if magi_ira >= ira_tp_phaseout_start + ira_tp_phaseout_width then
+        $0.00
+    else
+        max(
+            ira_phaseout_floor,
+            ceil_dollar(
+                (ira_tp_max_contrib / $10.00)
+                * ((ira_tp_phaseout_start + ira_tp_phaseout_width - magi_ira) / ira_tp_phaseout_width)
+            ) * 10
+        );
+
+rule ira_sp_phaseout_applies : bool cite "IRC 219(g) phaseout applies to spouse" =
+    taxpayer.status == filing_status.mfj and (ira_sp_covered or ira_tp_covered);
+
+rule ira_sp_phaseout_start : money cite "2025 IRA MAGI phaseout start (spouse, Notice 2024-80)" =
+    if ira_sp_covered then $126_000.00 else $236_000.00;
+
+rule ira_sp_phaseout_width : money cite "2025 IRA MAGI phaseout width (spouse)" =
+    if ira_sp_covered then $20_000.00 else $10_000.00;
+
+rule ira_sp_deductible_limit : money cite "Pub. 590-A Worksheet 2 spouse IRA deduction limit" =
+    if taxpayer.status != filing_status.mfj or not has(spouse) then
+        $0.00
+    else if not ira_sp_phaseout_applies or magi_ira <= ira_sp_phaseout_start then
+        ira_sp_max_contrib
+    else if magi_ira >= ira_sp_phaseout_start + ira_sp_phaseout_width then
+        $0.00
+    else
+        max(
+            ira_phaseout_floor,
+            ceil_dollar(
+                (ira_sp_max_contrib / $10.00)
+                * ((ira_sp_phaseout_start + ira_sp_phaseout_width - magi_ira) / ira_sp_phaseout_width)
+            ) * 10
+        );
+
+rule sched1_ira_deduction : money cite "Schedule 1, Part II, line 20 (IRC 219)" =
+    min(ira_tp_contrib, ira_tp_deductible_limit)
+    + min(ira_sp_contrib, ira_sp_deductible_limit);
+
+rule ss_provisional_final : money cite "Pub. 590-A Appendix B, Worksheet 3 final provisional income" =
+    ss_provisional_tentative - sched1_ira_deduction;
+
+rule taxable_ss_benefits : money cite "Form 1040, line 6b (IRC 86 / Pub. 590-A Worksheet 3)" =
+    if ss_benefits_total <= $0.00 then
+        $0.00
+    else if ss_mfs_together then
+        round_cent(min(ss_benefits_total * 0.85, max($0.00, ss_provisional_final) * 0.85))
+    else if ss_provisional_final <= ss_base1 then
+        $0.00
+    else if ss_provisional_final <= ss_base2 then
+        round_cent(min(ss_benefits_total * 0.50, (ss_provisional_final - ss_base1) * 0.50))
+    else
+        round_cent(
+            min(
+                ss_benefits_total * 0.85,
+                (ss_provisional_final - ss_base2) * 0.85
+                + min(ss_benefits_total * 0.50, (ss_base2 - ss_base1) * 0.50)
+            )
+        );
+
+rule total_income : money cite "Form 1040, line 9" =
+    pre_ss_total_income + taxable_ss_benefits;
+
+rule sched1_other_adjustments : money cite "Schedule 1, Part II (pre-student-loan adjustments)" =
+    pre_ira_adjustments + sched1_ira_deduction;
 
 # Separate named MAGI rule for Student Loan Interest Deduction (IRC 221).
 rule magi_student_loan : money cite "Student Loan Interest Deduction Worksheet, line 4 (IRC 221)" =
@@ -726,6 +952,7 @@ rule auto_state_income_tax_paid : money cite "Current-year state withholding + N
     + sum(f1099_div, nc_withheld)
     + sum(f1099_g, nc_withheld)
     + sum(f1099_nec, nc_withheld)
+    + sum(f1099_r, nc_withheld)
     + sum(estimated_payment where authority == payment_jurisdiction.nc, amount);
 
 rule sched_a_state_income_tax : money cite "Schedule A, line 5a (income tax)" =
@@ -828,6 +1055,163 @@ rule sched_a_line18_elect : bool cite "Schedule A, line 18 (elect itemized < sta
 rule deduction_12e : money cite "Form 1040, line 12e (standard or itemized deduction)" =
     if fed_uses_itemized then itemized_deduction else standard_deduction;
 
+# --- Schedule 1-A (2025 Additional Deductions, P.L. 119-21 -> 1040 line 13b) -
+
+# Separate named MAGI rule for Schedule 1-A (Part I, lines 1 and 3).
+rule magi_sched1a : money cite "Schedule 1-A, Part I, lines 1 and 3" =
+    round_dollar(agi);
+
+# Part II — No Tax on Tips (not eligible if MFS)
+rule sched1a_tips_w2 : money cite "Schedule 1-A, lines 4a and 4c" =
+    if has(sched1a) and taxpayer.status != filing_status.mfs then
+        round_dollar(max($0.00, sched1a.qualified_tips_w2))
+    else
+        $0.00;
+
+rule sched1a_tips_biz : money cite "Schedule 1-A, line 5 (capped at Schedule C profit)" =
+    if has(sched1a) and taxpayer.status != filing_status.mfs then
+        round_dollar(min(max($0.00, sched1a.qualified_tips_business), max($0.00, sched_c_net_profit)))
+    else
+        $0.00;
+
+rule sched1a_tips_total : money cite "Schedule 1-A, line 6" =
+    sched1a_tips_w2 + sched1a_tips_biz;
+
+rule sched1a_tips_capped : money cite "Schedule 1-A, line 7 ($25,000 cap)" =
+    min(sched1a_tips_total, sched1a_tips_cap);
+
+rule sched1a_tips_thresh : money cite "Schedule 1-A, line 9" =
+    lookup(sched1a_tips_ot_threshold, taxpayer.status);
+
+rule sched1a_tips_excess : money cite "Schedule 1-A, line 10" =
+    max($0.00, magi_sched1a - sched1a_tips_thresh);
+
+rule sched1a_tips_steps : money cite "Schedule 1-A, line 11 (floor of excess / $1,000)" =
+    trunc_dollar(sched1a_tips_excess / $1_000.00);
+
+rule sched1a_tips_reduction : money cite "Schedule 1-A, line 12 ($100 per $1,000)" =
+    sched1a_tips_steps * 100;
+
+rule sched1a_tips_deduction : money cite "Schedule 1-A, line 13 (No Tax on Tips)" =
+    if sched1a_tips_total > $0.00 then
+        max($0.00, sched1a_tips_capped - sched1a_tips_reduction)
+    else
+        $0.00;
+
+# Part III — No Tax on Overtime (not eligible if MFS)
+rule sched1a_ot_w2 : money cite "Schedule 1-A, line 14a" =
+    if has(sched1a) and taxpayer.status != filing_status.mfs then
+        round_dollar(max($0.00, sched1a.qualified_overtime_w2))
+    else
+        $0.00;
+
+rule sched1a_ot_biz : money cite "Schedule 1-A, line 14b" =
+    if has(sched1a) and taxpayer.status != filing_status.mfs then
+        round_dollar(max($0.00, sched1a.qualified_overtime_business))
+    else
+        $0.00;
+
+rule sched1a_ot_total : money cite "Schedule 1-A, line 14c" =
+    sched1a_ot_w2 + sched1a_ot_biz;
+
+rule sched1a_ot_capped : money cite "Schedule 1-A, line 15 ($12,500 / $25,000 MFJ)" =
+    min(sched1a_ot_total, lookup(sched1a_overtime_cap, taxpayer.status));
+
+rule sched1a_ot_excess : money cite "Schedule 1-A, line 18" =
+    max($0.00, magi_sched1a - sched1a_tips_thresh);
+
+rule sched1a_ot_steps : money cite "Schedule 1-A, line 19 (floor of excess / $1,000)" =
+    trunc_dollar(sched1a_ot_excess / $1_000.00);
+
+rule sched1a_ot_reduction : money cite "Schedule 1-A, line 20 ($100 per $1,000)" =
+    sched1a_ot_steps * 100;
+
+rule sched1a_ot_deduction : money cite "Schedule 1-A, line 21 (No Tax on Overtime)" =
+    if sched1a_ot_total > $0.00 then
+        max($0.00, sched1a_ot_capped - sched1a_ot_reduction)
+    else
+        $0.00;
+
+# Part IV — No Tax on Car Loan Interest (QPVLI)
+rule sched1a_veh1_sched : money cite "Schedule 1-A, line 22a(ii)" =
+    if has(sched1a) then round_dollar(max($0.00, sched1a.vehicle_1_interest_sched)) else $0.00;
+
+rule sched1a_veh1_int : money cite "Schedule 1-A, line 22a(iii)" =
+    if has(sched1a) then round_dollar(max($0.00, sched1a.vehicle_1_interest)) else $0.00;
+
+rule sched1a_veh2_sched : money cite "Schedule 1-A, line 22b(ii)" =
+    if has(sched1a) then round_dollar(max($0.00, sched1a.vehicle_2_interest_sched)) else $0.00;
+
+rule sched1a_veh2_int : money cite "Schedule 1-A, line 22b(iii)" =
+    if has(sched1a) then round_dollar(max($0.00, sched1a.vehicle_2_interest)) else $0.00;
+
+rule sched1a_veh_total : money cite "Schedule 1-A, line 23" =
+    sched1a_veh1_int + sched1a_veh2_int;
+
+rule sched1a_veh_capped : money cite "Schedule 1-A, line 24 ($10,000 cap)" =
+    min(sched1a_veh_total, sched1a_vehicle_cap);
+
+rule sched1a_veh_thresh : money cite "Schedule 1-A, line 26" =
+    lookup(sched1a_vehicle_threshold, taxpayer.status);
+
+rule sched1a_veh_excess : money cite "Schedule 1-A, line 27" =
+    max($0.00, magi_sched1a - sched1a_veh_thresh);
+
+rule sched1a_veh_steps : money cite "Schedule 1-A, line 28 (ceiling of excess / $1,000)" =
+    ceil_dollar(sched1a_veh_excess / $1_000.00);
+
+rule sched1a_veh_reduction : money cite "Schedule 1-A, line 29 ($200 per $1,000)" =
+    sched1a_veh_steps * 200;
+
+rule sched1a_veh_deduction : money cite "Schedule 1-A, line 30 (No Tax on Car Loan Interest)" =
+    if sched1a_veh_total > $0.00 then
+        max($0.00, sched1a_veh_capped - sched1a_veh_reduction)
+    else
+        $0.00;
+
+# Part V — Enhanced Deduction for Seniors (born before Jan 2, 1961; not MFS)
+rule sched1a_senior_eligible_tp : bool cite "Schedule 1-A, line 36a eligibility" =
+    taxpayer_age_65_plus and taxpayer.status != filing_status.mfs;
+
+rule sched1a_senior_eligible_sp : bool cite "Schedule 1-A, line 36b eligibility" =
+    spouse_age_65_plus;
+
+rule sched1a_senior_any_eligible : bool cite "Schedule 1-A, Part V senior eligibility" =
+    sched1a_senior_eligible_tp or sched1a_senior_eligible_sp;
+
+rule sched1a_senior_thresh : money cite "Schedule 1-A, line 32 ($75k / $150k MFJ)" =
+    lookup(sched1a_senior_threshold, taxpayer.status);
+
+rule sched1a_senior_excess : money cite "Schedule 1-A, line 33" =
+    max($0.00, magi_sched1a - sched1a_senior_thresh);
+
+rule sched1a_senior_reduction : money cite "Schedule 1-A, line 34 (6% phaseout)" =
+    round_dollar(sched1a_senior_excess * sched1a_senior_phaseout_rate);
+
+rule sched1a_senior_per_person : money cite "Schedule 1-A, line 35" =
+    max($0.00, sched1a_senior_base - sched1a_senior_reduction);
+
+rule sched1a_senior_tp : money cite "Schedule 1-A, line 36a" =
+    if sched1a_senior_eligible_tp then sched1a_senior_per_person else $0.00;
+
+rule sched1a_senior_sp : money cite "Schedule 1-A, line 36b" =
+    if sched1a_senior_eligible_sp then sched1a_senior_per_person else $0.00;
+
+rule sched1a_senior_deduction : money cite "Schedule 1-A, line 37 (Enhanced Deduction for Seniors)" =
+    sched1a_senior_tp + sched1a_senior_sp;
+
+rule sched1a_total_deductions : money cite "Schedule 1-A, line 38 / Form 1040, line 13b" =
+    sched1a_tips_deduction
+    + sched1a_ot_deduction
+    + sched1a_veh_deduction
+    + sched1a_senior_deduction;
+
+rule schedule_1a_required : bool cite "Schedule 1-A filing requirement" =
+    sched1a_total_deductions > $0.00
+    or sched1a_tips_total > $0.00
+    or sched1a_ot_total > $0.00
+    or sched1a_veh_total > $0.00;
+
 # --- Form 8995 (Qualified Business Income Deduction, IRC 199A) --------------
 
 rule qbi_business_income : money cite "Form 8995, line 1(c) & line 2 (Sched C minus 1/2 SE tax)" =
@@ -866,8 +1250,8 @@ rule qbi_line9_component : money cite "Form 8995, line 9 (20% of REIT/PTP)" =
 rule qbi_line10_before_limit : money cite "Form 8995, line 10" =
     qbi_line5_component + qbi_line9_component;
 
-rule taxable_income_before_qbi : money cite "Form 8995, line 11 (taxable income before QBI)" =
-    max($0.00, round_dollar(agi) - deduction_12e);
+rule taxable_income_before_qbi : money cite "Form 8995, line 11 (1040 line 11a minus lines 12e and 13b)" =
+    max($0.00, round_dollar(agi) - deduction_12e - sched1a_total_deductions);
 
 rule form_8995_required : bool cite "Form 8995 filing requirement" =
     qbi_business_income != $0.00
@@ -898,7 +1282,7 @@ rule qbi_reit_loss_carryforward_out : money cite "Form 8995, line 17 (REIT/PTP l
     if qbi_reit_net_combined < $0.00 then abs(qbi_reit_net_combined) else $0.00;
 
 rule total_deductions_14 : money cite "Form 1040, line 14 (lines 12e + 13a + 13b)" =
-    deduction_12e + qbi_deduction;
+    deduction_12e + qbi_deduction + sched1a_total_deductions;
 
 rule taxable_income : money cite "Form 1040, line 15" =
     max($0.00, round_dollar(agi) - total_deductions_14);
@@ -963,19 +1347,118 @@ rule income_tax : money cite "Form 1040, line 16" =
     else
         regular_tax_all;
 
-# --- Direct Foreign Tax Credit (Schedule 3, Part I) -------------------------
+# --- Foreign Tax Credit (Direct IRC 904(j) or Form 1116 Passive Category) ---
 
 rule foreign_tax_paid : money cite "Form 1099-DIV, Box 7" =
     sum(f1099_div, foreign_tax_paid);
 
+rule foreign_tax_carryover : money cite "Form 1116, line 10 (prior-year FTC carryover)" =
+    round_dollar(coalesce(prior_year.foreign_tax_carryover, $0.00));
+
 rule direct_ftc_limit : money cite "IRC 904(j) direct FTC threshold" =
     lookup(direct_ftc_threshold, taxpayer.status);
 
-require "foreign_tax_paid exceeds direct Foreign Tax Credit limit ($300, or $600 MFJ); Form 1116 is not yet supported" =
-    foreign_tax_paid <= direct_ftc_limit;
+rule form_1116_required : bool cite "Form 1116 filing requirement" =
+    foreign_tax_paid > direct_ftc_limit
+    or foreign_tax_carryover > $0.00
+    or has(foreign_tax);
 
-rule foreign_tax_credit : money cite "Schedule 3, line 1 (IRC 904(j))" =
-    min(income_tax, round_dollar(foreign_tax_paid));
+rule f1116_gross_income : money cite "Form 1116, Part I, line 1a (foreign-source gross income)" =
+    round_dollar(sum(f1099_div, foreign_source_income));
+
+rule f1116_foreign_qdiv : money cite "Foreign-source qualified dividends (Form 1116 Adjustment Exception check)" =
+    round_dollar(sum(f1099_div, foreign_qualified_dividends));
+
+require "Form 1116 requires positive foreign_source_income when foreign_tax_paid exceeds the direct Foreign Tax Credit limit ($300, or $600 MFJ) or a carryover is claimed" =
+    not form_1116_required or f1116_gross_income > $0.00;
+
+require "Form 1116 qualified-dividend/capital-gain rate differential adjustment is not yet supported (foreign qualified dividends >= $20,000 or ordinary taxable income exceeds Adjustment Exception threshold)" =
+    not form_1116_required
+    or f1116_foreign_qdiv == $0.00
+    or (f1116_foreign_qdiv < f1116_qdiv_adjust_exception_cap
+        and qdcg_ordinary_income <= lookup(qbi_8995_threshold, taxpayer.status));
+
+rule f1116_country : string cite "Form 1116, Part I, line i (country)" =
+    if has(foreign_tax) then foreign_tax.country else "RIC";
+
+rule f1116_date_paid : string cite "Form 1116, Part II, col (l) (date paid)" =
+    if has(foreign_tax) then foreign_tax.date_paid else "VARIOUS";
+
+rule f1116_line2_direct_exp : money cite "Form 1116, Part I, line 2" =
+    if has(foreign_tax) then round_dollar(max($0.00, foreign_tax.direct_expenses)) else $0.00;
+
+rule f1116_line3a_deductions : money cite "Form 1116, Part I, line 3a (std ded or non-related itemized)" =
+    if not form_1116_required then
+        $0.00
+    else if not fed_uses_itemized then
+        standard_deduction
+    else
+        sched_a_medical_deduction
+        + min(
+            sched_a_salt_deduction,
+            (if sched_a_use_sales_tax then round_dollar(sched_a_sales_tax) else $0.00)
+            + round_dollar(sched_a_real_estate_tax)
+            + round_dollar(sched_a_personal_prop_tax)
+        );
+
+rule f1116_line3d_foreign_gross : money cite "Form 1116, Part I, line 3d" =
+    if form_1116_required then f1116_gross_income else $0.00;
+
+rule f1116_line3e_all_gross : money cite "Form 1116, Part I, line 3e" =
+    if form_1116_required then max(f1116_gross_income, round_dollar(total_income)) else $0.00;
+
+rule f1116_line3f_ratio : rational cite "Form 1116, Part I, line 3f" =
+    if form_1116_required and f1116_line3e_all_gross > $0.00 then
+        clamp(f1116_line3d_foreign_gross / f1116_line3e_all_gross, 0.0, 1.0)
+    else
+        0.0;
+
+rule f1116_line3g_prorata : money cite "Form 1116, Part I, line 3g" =
+    round_dollar(f1116_line3a_deductions * f1116_line3f_ratio);
+
+rule f1116_line4a_mortgage : money cite "Form 1116, Part I, line 4a ($5,000 exception applied)" =
+    if form_1116_required and fed_uses_itemized
+       and f1116_gross_income > f1116_interest_exempt_threshold then
+        round_dollar(sched_a_interest_total * f1116_line3f_ratio)
+    else
+        $0.00;
+
+rule f1116_line6_total_ded : money cite "Form 1116, Part I, line 6" =
+    f1116_line2_direct_exp + f1116_line3g_prorata + f1116_line4a_mortgage;
+
+rule f1116_line7_foreign_ti : money cite "Form 1116, Part I, line 7 / Part III, lines 15 and 17" =
+    if form_1116_required then f1116_gross_income - f1116_line6_total_ded else $0.00;
+
+rule f1116_line8_taxes_paid : money cite "Form 1116, Part II, line 8 / Part III, line 9" =
+    if form_1116_required then round_dollar(foreign_tax_paid) else $0.00;
+
+rule f1116_line14_avail : money cite "Form 1116, Part III, lines 11 and 14" =
+    if form_1116_required then f1116_line8_taxes_paid + foreign_tax_carryover else $0.00;
+
+# Per 2025 Form 1116, line 18: (Form 1040 line 11b - line 14) + Schedule 1-A line 37.
+rule f1116_line18_worldwide_ti : money cite "Form 1116, Part III, line 18" =
+    if form_1116_required then
+        max($0.00, round_dollar(agi) - total_deductions_14 + sched1a_senior_deduction)
+    else
+        $0.00;
+
+rule f1116_line19_ratio : rational cite "Form 1116, Part III, line 19 (IRC 904(a) ratio)" =
+    if form_1116_required and f1116_line7_foreign_ti > $0.00 and f1116_line18_worldwide_ti > $0.00 then
+        clamp(f1116_line7_foreign_ti / f1116_line18_worldwide_ti, 0.0, 1.0)
+    else
+        0.0;
+
+rule f1116_line21_limit : money cite "Form 1116, Part III, lines 21 and 23" =
+    if form_1116_required then round_dollar(income_tax * f1116_line19_ratio) else $0.00;
+
+rule f1116_line24_credit : money cite "Form 1116, Part III, line 24 / Part IV, lines 27, 32, 33, 35" =
+    if form_1116_required then min(f1116_line14_avail, f1116_line21_limit) else $0.00;
+
+rule foreign_tax_credit : money cite "Schedule 3, line 1 (IRC 904(j) or Form 1116, line 35)" =
+    if form_1116_required then
+        min(income_tax, f1116_line24_credit)
+    else
+        min(income_tax, round_dollar(foreign_tax_paid));
 
 rule nonrefundable_credits : money cite "Schedule 3, line 8 / Form 1040, line 20" =
     foreign_tax_credit;
@@ -1238,7 +1721,9 @@ rule f1099_withheld : money cite "Form 1040, line 25b" =
     sum(f1099_int, fed_withheld)
     + sum(f1099_div, fed_withheld)
     + sum(f1099_g, fed_withheld)
-    + sum(f1099_nec, fed_withheld);
+    + sum(f1099_nec, fed_withheld)
+    + sum(f1099_r, fed_withheld)
+    + sum(ssa_1099, fed_withheld);
 
 rule other_forms_withheld : money cite "Form 1040, line 25c (Form 8959, line 24)" =
     addl_medicare_withheld;
@@ -1269,6 +1754,12 @@ form "1040" {
     "2b"  = round_dollar(taxable_interest);
     "3a"  = round_dollar(qualified_dividends);
     "3b"  = round_dollar(ordinary_dividends);
+    "4a"  = round_dollar(ira_distributions_gross);
+    "4b"  = round_dollar(ira_distributions_taxable);
+    "5a"  = round_dollar(pension_distributions_gross);
+    "5b"  = round_dollar(pension_distributions_taxable);
+    "6a"  = round_dollar(ss_benefits_total);
+    "6b"  = round_dollar(taxable_ss_benefits);
     "7a"  = round_dollar(capital_gain_or_loss);
     "8"   = round_dollar(sched1_additional_income);
     "9"   = round_dollar(total_income);
@@ -1277,6 +1768,7 @@ form "1040" {
     "11b" = round_dollar(agi);
     "12e" = deduction_12e;
     "13a" = qbi_deduction;
+    "13b" = sched1a_total_deductions;
     "14"  = total_deductions_14;
     "15"  = taxable_income;
     "16"  = income_tax;
@@ -1384,8 +1876,91 @@ form "Schedule 1" {
     "13" = round_dollar(sched1_hsa_deduction);
     "15" = se_tax_deduction;
     "18" = round_dollar(sched1_early_withdrawal_penalty);
+    "20" = round_dollar(sched1_ira_deduction);
     "21" = round_dollar(sched1_student_loan_interest);
     "26" = round_dollar(sched1_adjustments);
+}
+
+form "Schedule 1-A" {
+    "1"        = if schedule_1a_required then magi_sched1a else $0.00;
+    "3"        = if schedule_1a_required then magi_sched1a else $0.00;
+    "4a"       = sched1a_tips_w2;
+    "4c"       = sched1a_tips_w2;
+    "5"        = sched1a_tips_biz;
+    "6"        = sched1a_tips_total;
+    "7"        = if sched1a_tips_total > $0.00 then sched1a_tips_capped else $0.00;
+    "8"        = if sched1a_tips_total > $0.00 then magi_sched1a else $0.00;
+    "9"        = if sched1a_tips_total > $0.00 then sched1a_tips_thresh else $0.00;
+    "10"       = if sched1a_tips_total > $0.00 then sched1a_tips_excess else $0.00;
+    "11"       = if sched1a_tips_total > $0.00 and sched1a_tips_excess > $0.00 then sched1a_tips_steps else $0.00;
+    "12"       = if sched1a_tips_total > $0.00 and sched1a_tips_excess > $0.00 then sched1a_tips_reduction else $0.00;
+    "13"       = sched1a_tips_deduction;
+    "14a"      = sched1a_ot_w2;
+    "14b"      = sched1a_ot_biz;
+    "14c"      = sched1a_ot_total;
+    "15"       = if sched1a_ot_total > $0.00 then sched1a_ot_capped else $0.00;
+    "16"       = if sched1a_ot_total > $0.00 then magi_sched1a else $0.00;
+    "17"       = if sched1a_ot_total > $0.00 then sched1a_tips_thresh else $0.00;
+    "18"       = if sched1a_ot_total > $0.00 then sched1a_ot_excess else $0.00;
+    "19"       = if sched1a_ot_total > $0.00 and sched1a_ot_excess > $0.00 then sched1a_ot_steps else $0.00;
+    "20"       = if sched1a_ot_total > $0.00 and sched1a_ot_excess > $0.00 then sched1a_ot_reduction else $0.00;
+    "21"       = sched1a_ot_deduction;
+    "22a_ii"   = sched1a_veh1_sched;
+    "22a_iii"  = sched1a_veh1_int;
+    "22b_ii"   = sched1a_veh2_sched;
+    "22b_iii"  = sched1a_veh2_int;
+    "23"       = sched1a_veh_total;
+    "24"       = if sched1a_veh_total > $0.00 then sched1a_veh_capped else $0.00;
+    "25"       = if sched1a_veh_total > $0.00 then magi_sched1a else $0.00;
+    "26"       = if sched1a_veh_total > $0.00 then sched1a_veh_thresh else $0.00;
+    "27"       = if sched1a_veh_total > $0.00 then sched1a_veh_excess else $0.00;
+    "28"       = if sched1a_veh_total > $0.00 and sched1a_veh_excess > $0.00 then sched1a_veh_steps else $0.00;
+    "29"       = if sched1a_veh_total > $0.00 and sched1a_veh_excess > $0.00 then sched1a_veh_reduction else $0.00;
+    "30"       = sched1a_veh_deduction;
+    "31"       = if sched1a_senior_deduction > $0.00 then magi_sched1a else $0.00;
+    "32"       = if sched1a_senior_deduction > $0.00 then sched1a_senior_thresh else $0.00;
+    "33"       = if sched1a_senior_deduction > $0.00 then sched1a_senior_excess else $0.00;
+    "34"       = if sched1a_senior_deduction > $0.00 then sched1a_senior_reduction else $0.00;
+    "35"       = if sched1a_senior_deduction > $0.00 then sched1a_senior_per_person else $0.00;
+    "36a"      = sched1a_senior_tp;
+    "36b"      = sched1a_senior_sp;
+    "37"       = sched1a_senior_deduction;
+    "38"       = sched1a_total_deductions;
+}
+
+form "1116" {
+    "1a_a"   = if form_1116_required then f1116_gross_income else $0.00;
+    "1a"     = if form_1116_required then f1116_gross_income else $0.00;
+    "2_a"    = if form_1116_required then f1116_line2_direct_exp else $0.00;
+    "3a_a"   = f1116_line3a_deductions;
+    "3c_a"   = f1116_line3a_deductions;
+    "3d_a"   = f1116_line3d_foreign_gross;
+    "3e_a"   = f1116_line3e_all_gross;
+    "3f_a"   = f1116_line3f_ratio;
+    "3g_a"   = f1116_line3g_prorata;
+    "4a_a"   = f1116_line4a_mortgage;
+    "6_a"    = if form_1116_required then f1116_line6_total_ded else $0.00;
+    "6"      = if form_1116_required then f1116_line6_total_ded else $0.00;
+    "7"      = f1116_line7_foreign_ti;
+    "A_q"    = f1116_line8_taxes_paid;
+    "A_u"    = f1116_line8_taxes_paid;
+    "8"      = f1116_line8_taxes_paid;
+    "9"      = f1116_line8_taxes_paid;
+    "10"     = if form_1116_required then foreign_tax_carryover else $0.00;
+    "11"     = f1116_line14_avail;
+    "14"     = f1116_line14_avail;
+    "15"     = f1116_line7_foreign_ti;
+    "17"     = f1116_line7_foreign_ti;
+    "18"     = f1116_line18_worldwide_ti;
+    "19"     = f1116_line19_ratio;
+    "20"     = if form_1116_required then income_tax else $0.00;
+    "21"     = f1116_line21_limit;
+    "23"     = f1116_line21_limit;
+    "24"     = f1116_line24_credit;
+    "27"     = f1116_line24_credit;
+    "32"     = f1116_line24_credit;
+    "33"     = if form_1116_required then min(income_tax, f1116_line24_credit) else $0.00;
+    "35"     = if form_1116_required then min(income_tax, f1116_line24_credit) else $0.00;
 }
 
 form "Schedule B" {
