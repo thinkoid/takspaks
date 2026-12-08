@@ -1,0 +1,24 @@
+# Official 2025 IRS Form 8801 (Credit for Prior Year Minimum Tax) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f8801--2025.pdf
+# Verified against PDF metadata: Title "2025 Form 8801", Created 2025-12-23 (Cat. No. 10002S).
+
+form_map "8801" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "b82dff67ecf37406bab02f177c706295bd6084853a9ba8be5c87a35c74668a78";
+    active_when rule form_8801_required;
+
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_2[0]";
+
+    # Part II — Minimum Tax Credit and Carryforward to 2026 (Page 2 -> Schedule 3, line 6b)
+    line "16" => "topmostSubform[0].Page2[0].f2_1[0]"  format whole_dollars omit_zero;
+    line "17" => "topmostSubform[0].Page2[0].f2_2[0]"  format whole_dollars omit_zero;
+    line "18" => "topmostSubform[0].Page2[0].f2_3[0]"  format whole_dollars_parens omit_zero;
+    line "19" => "topmostSubform[0].Page2[0].f2_4[0]"  format whole_dollars omit_zero;
+    line "21" => "topmostSubform[0].Page2[0].f2_6[0]"  format whole_dollars;
+    line "22" => "topmostSubform[0].Page2[0].f2_7[0]"  format whole_dollars;
+    line "23" => "topmostSubform[0].Page2[0].f2_8[0]"  format whole_dollars;
+    line "24" => "topmostSubform[0].Page2[0].f2_9[0]"  format whole_dollars;
+    line "25" => "topmostSubform[0].Page2[0].f2_10[0]" format whole_dollars;
+    line "26" => "topmostSubform[0].Page2[0].f2_11[0]" format whole_dollars omit_zero;
+}

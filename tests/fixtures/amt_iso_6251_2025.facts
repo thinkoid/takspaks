@@ -1,0 +1,43 @@
+# Synthetic 2025 fixture exercising Form 6251 (AMT) + Part III (LTCG/QDiv max rates):
+#   - Single taxpayer: W-2 $180,000 + $10,000 qualified dividends + Form 3921 ISO
+#     exercise (2,000 shares, $10 exercise price, $110 FMV -> $200,000 ISO spread)
+#   - AMTI = $174,250 + $15,750 std ded + $200,000 ISO = $390,000 (below $626,350)
+#   - Exemption = $88,100 -> line 6 = $301,900 -> Part III TMT = $78,450
+#   - Regular tax (1040 line 16) = $33,767 -> AMT (6251 line 11 / Sched 2 line 2 /
+#     1040 line 17) = $44,683 -> 1040 line 18 = $78,450
+
+tax_year 2025;
+
+record taxpayer {
+    status     = single;
+    dob        = 1989-09-14;
+    first_name = "Nikhil";
+    last_name  = "Rao";
+    ssn        = "000-00-8101";
+    address    = "520 Perimeter Park Dr";
+    city       = "Morrisville";
+    state      = "NC";
+    zip        = "27560";
+    nc_county  = "WAKE";
+}
+
+document w2 {
+    employer     = "Synthetic Silicon Systems";
+    wages        = $180_000.00;
+    fed_withheld = $42_000.00;
+    nc_withheld  = $7_500.00;
+}
+
+document f1099_div {
+    payer               = "Synthetic Index Fund";
+    ordinary_dividends  = $10_000.00;
+    qualified_dividends = $10_000.00;
+}
+
+document f3921 {
+    corporation     = "Synthetic Silicon Systems";
+    exercise_date   = 2025-05-01;
+    exercise_price  = $10.00;
+    fmv_on_exercise = $110.00;
+    shares          = 2000;
+}

@@ -13,6 +13,8 @@ form_map "8960" {
     # Part I — Investment Income
     line "1"  => "topmostSubform[0].Page1[0].f1_3[0]"  format whole_dollars omit_zero;
     line "2"  => "topmostSubform[0].Page1[0].f1_4[0]"  format whole_dollars omit_zero;
+    line "4a" => "topmostSubform[0].Page1[0].f1_6[0]"  format whole_dollars_parens omit_zero;
+    line "4c" => "topmostSubform[0].Page1[0].f1_8[0]"  format whole_dollars_parens omit_zero;
     line "5a" => "topmostSubform[0].Page1[0].f1_9[0]"  format whole_dollars_parens omit_zero;
     line "5d" => "topmostSubform[0].Page1[0].f1_12[0]" format whole_dollars_parens omit_zero;
     line "8"  => "topmostSubform[0].Page1[0].f1_15[0]" format whole_dollars;

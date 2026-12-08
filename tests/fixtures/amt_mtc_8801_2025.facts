@@ -1,0 +1,39 @@
+# Synthetic 2025 fixture exercising Form 8801 (Credit for Prior Year Minimum Tax):
+#   - Single taxpayer: W-2 $220,000, no 2025 ISO exercise
+#   - Prior year (2024): $25,000 AMT paid, $3,000 exclusion tax, $4,000 MTC carryover
+#     -> Form 8801 line 21 available MTC = $26,000
+#   - 2025 regular tax (line 22) = $42,423, 2025 TMT (line 23 / 6251 line 9) = $34,294
+#     -> Form 8801 line 24 limit = $8,129 -> line 25 MTC = $8,129 (Schedule 3 line 6b /
+#     1040 line 20) and line 26 carryforward to 2026 = $17,871
+
+tax_year 2025;
+
+record taxpayer {
+    status     = single;
+    dob        = 1987-01-22;
+    first_name = "Hannah";
+    last_name  = "Morales";
+    ssn        = "000-00-8201";
+    address    = "901 Hillsborough St";
+    city       = "Raleigh";
+    state      = "NC";
+    zip        = "27603";
+    nc_county  = "WAKE";
+}
+
+record prior_year {
+    prior_amt_paid                = $25_000.00;
+    prior_amt_exclusion_tax       = $3_000.00;
+    prior_amt_credit_carryforward = $4_000.00;
+}
+
+document w2 {
+    employer          = "Synthetic Cloud Corp";
+    wages             = $220_000.00;
+    fed_withheld      = $45_000.00;
+    ss_wages          = $176_100.00;
+    ss_withheld       = $10_918.20;
+    medicare_wages    = $220_000.00;
+    medicare_withheld = $3_370.00;
+    nc_withheld       = $8_500.00;
+}

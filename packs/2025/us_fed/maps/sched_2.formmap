@@ -9,6 +9,10 @@ form_map "Schedule 2" {
 
     fact taxpayer.ssn => "form1[0].Page1[0].f1_02[0]";
 
+    # Part I — Tax (Form 6251 AMT -> Form 1040, line 17)
+    line "2"   => "form1[0].Page1[0].f1_12[0]" format whole_dollars omit_zero;
+    line "3"   => "form1[0].Page1[0].f1_13[0]" format whole_dollars omit_zero;
+
     # Part II — Other Taxes (Schedule SE, Form 8959, Form 8960, Form 8889 -> Form 1040, line 23)
     line "4"   => "form1[0].Page1[0].f1_15[0]" format whole_dollars omit_zero;
     line "11"  => "form1[0].Page1[0].f1_22[0]" format whole_dollars omit_zero;

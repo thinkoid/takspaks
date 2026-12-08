@@ -1,0 +1,60 @@
+# Official 2025 IRS Form 6251 (Alternative Minimum Tax — Individuals) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f6251--2025.pdf
+# Verified against PDF metadata: Title "2025 Form 6251", Created 2026-01-07 (Cat. No. 13600G).
+# Line 2b has pre-printed parentheses on the official PDF (takes positive magnitude).
+
+form_map "6251" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "6995bfd29c6fe1b80fdc396c9c4796c7cef58a966070db0346721eae815fea3f";
+    active_when rule form_6251_required;
+
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_2[0]";
+
+    # Part I — Alternative Minimum Taxable Income
+    line "1a" => "topmostSubform[0].Page1[0].f1_3[0]"  format whole_dollars;
+    line "1b" => "topmostSubform[0].Page1[0].f1_4[0]"  format whole_dollars_parens;
+    line "2a" => "topmostSubform[0].Page1[0].f1_5[0]"  format whole_dollars omit_zero;
+    line "2b" => "topmostSubform[0].Page1[0].f1_6[0]"  format whole_dollars omit_zero;
+    line "2g" => "topmostSubform[0].Page1[0].f1_11[0]" format whole_dollars omit_zero;
+    line "2i" => "topmostSubform[0].Page1[0].f1_13[0]" format whole_dollars omit_zero;
+    line "2k" => "topmostSubform[0].Page1[0].f1_15[0]" format whole_dollars_parens omit_zero;
+    line "3"  => "topmostSubform[0].Page1[0].f1_25[0]" format whole_dollars_parens omit_zero;
+    line "4"  => "topmostSubform[0].Page1[0].f1_26[0]" format whole_dollars_parens;
+
+    # Part II — Alternative Minimum Tax (AMT -> Schedule 2, line 2)
+    line "5"  => "topmostSubform[0].Page1[0].f1_27[0]" format whole_dollars;
+    line "6"  => "topmostSubform[0].Page1[0].f1_28[0]" format whole_dollars;
+    line "7"  => "topmostSubform[0].Page1[0].f1_29[0]" format whole_dollars;
+    line "8"  => "topmostSubform[0].Page1[0].f1_30[0]" format whole_dollars omit_zero;
+    line "9"  => "topmostSubform[0].Page1[0].f1_31[0]" format whole_dollars;
+    line "10" => "topmostSubform[0].Page1[0].f1_32[0]" format whole_dollars;
+    line "11" => "topmostSubform[0].Page1[0].f1_33[0]" format whole_dollars;
+
+    # Part III — Tax Computation Using Maximum Capital Gains Rates (Page 2)
+    line "12" => "topmostSubform[0].Page2[0].f2_1[0]"  format whole_dollars omit_zero;
+    line "13" => "topmostSubform[0].Page2[0].f2_2[0]"  format whole_dollars omit_zero;
+    line "15" => "topmostSubform[0].Page2[0].f2_4[0]"  format whole_dollars omit_zero;
+    line "16" => "topmostSubform[0].Page2[0].f2_5[0]"  format whole_dollars omit_zero;
+    line "17" => "topmostSubform[0].Page2[0].f2_6[0]"  format whole_dollars omit_zero;
+    line "18" => "topmostSubform[0].Page2[0].f2_7[0]"  format whole_dollars omit_zero;
+    line "19" => "topmostSubform[0].Page2[0].f2_8[0]"  format whole_dollars omit_zero;
+    line "20" => "topmostSubform[0].Page2[0].f2_9[0]"  format whole_dollars omit_zero;
+    line "21" => "topmostSubform[0].Page2[0].f2_10[0]" format whole_dollars omit_zero;
+    line "22" => "topmostSubform[0].Page2[0].f2_11[0]" format whole_dollars omit_zero;
+    line "23" => "topmostSubform[0].Page2[0].f2_12[0]" format whole_dollars omit_zero;
+    line "24" => "topmostSubform[0].Page2[0].f2_13[0]" format whole_dollars omit_zero;
+    line "25" => "topmostSubform[0].Page2[0].f2_14[0]" format whole_dollars omit_zero;
+    line "26" => "topmostSubform[0].Page2[0].f2_15[0]" format whole_dollars omit_zero;
+    line "27" => "topmostSubform[0].Page2[0].f2_16[0]" format whole_dollars omit_zero;
+    line "28" => "topmostSubform[0].Page2[0].f2_17[0]" format whole_dollars omit_zero;
+    line "29" => "topmostSubform[0].Page2[0].f2_18[0]" format whole_dollars omit_zero;
+    line "30" => "topmostSubform[0].Page2[0].f2_19[0]" format whole_dollars omit_zero;
+    line "31" => "topmostSubform[0].Page2[0].f2_20[0]" format whole_dollars omit_zero;
+    line "32" => "topmostSubform[0].Page2[0].f2_21[0]" format whole_dollars omit_zero;
+    line "33" => "topmostSubform[0].Page2[0].f2_22[0]" format whole_dollars omit_zero;
+    line "34" => "topmostSubform[0].Page2[0].f2_23[0]" format whole_dollars omit_zero;
+    line "38" => "topmostSubform[0].Page2[0].f2_27[0]" format whole_dollars omit_zero;
+    line "39" => "topmostSubform[0].Page2[0].f2_28[0]" format whole_dollars omit_zero;
+    line "40" => "topmostSubform[0].Page2[0].f2_29[0]" format whole_dollars omit_zero;
+}

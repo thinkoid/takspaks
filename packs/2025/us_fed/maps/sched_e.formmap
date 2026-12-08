@@ -1,0 +1,63 @@
+# Official 2025 IRS Schedule E (Form 1040) Supplemental Income and Loss field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f1040se--2025.pdf
+# Verified against PDF metadata: Title "2025 Schedule E (Form 1040)", Created 2025-12-18 (Cat. No. 11344L).
+# Lines 22, 25, and 31 have pre-printed parentheses on the official PDF (take positive magnitudes).
+
+form_map "Schedule E" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "c5e2c8fa0ec5ee9153a0167734df634afe0ea8bb8483040766e5f4b1b12780f3";
+    active_when rule schedule_e_required;
+
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_2[0]";
+
+    # Part I — Rental Real Estate (Property A)
+    fact rental.address           => "topmostSubform[0].Page1[0].Table_Line1a[0].RowA[0].f1_3[0]";
+    fact rental.property_type     => "topmostSubform[0].Page1[0].Table_Line1b[0].RowA[0].f1_6[0]";
+    fact rental.fair_rental_days  => "topmostSubform[0].Page1[0].Table_Line2[0].RowA[0].f1_9[0]" omit_zero;
+    fact rental.personal_use_days => "topmostSubform[0].Page1[0].Table_Line2[0].RowA[0].f1_10[0]" omit_zero;
+
+    line "3_a"  => "topmostSubform[0].Page1[0].Table_Income[0].Line3[0].f1_16[0]"    format whole_dollars omit_zero;
+    line "5_a"  => "topmostSubform[0].Page1[0].Table_Expenses[0].Line5[0].f1_22[0]"  format whole_dollars omit_zero;
+    line "6_a"  => "topmostSubform[0].Page1[0].Table_Expenses[0].Line6[0].f1_25[0]"  format whole_dollars omit_zero;
+    line "7_a"  => "topmostSubform[0].Page1[0].Table_Expenses[0].Line7[0].f1_28[0]"  format whole_dollars omit_zero;
+    line "8_a"  => "topmostSubform[0].Page1[0].Table_Expenses[0].Line8[0].f1_31[0]"  format whole_dollars omit_zero;
+    line "9_a"  => "topmostSubform[0].Page1[0].Table_Expenses[0].Line9[0].f1_34[0]"  format whole_dollars omit_zero;
+    line "10_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line10[0].f1_37[0]" format whole_dollars omit_zero;
+    line "11_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line11[0].f1_40[0]" format whole_dollars omit_zero;
+    line "12_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line12[0].f1_43[0]" format whole_dollars omit_zero;
+    line "13_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line13[0].f1_46[0]" format whole_dollars omit_zero;
+    line "14_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line14[0].f1_49[0]" format whole_dollars omit_zero;
+    line "15_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line15[0].f1_52[0]" format whole_dollars omit_zero;
+    line "16_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line16[0].f1_55[0]" format whole_dollars omit_zero;
+    line "17_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line17[0].f1_58[0]" format whole_dollars omit_zero;
+    line "18_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line18[0].f1_61[0]" format whole_dollars omit_zero;
+    line "19_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line19[0].f1_65[0]" format whole_dollars omit_zero;
+    line "20_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line20[0].f1_68[0]" format whole_dollars omit_zero;
+    line "21_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line21[0].f1_71[0]" format whole_dollars_parens omit_zero;
+    line "22_a" => "topmostSubform[0].Page1[0].Table_Expenses[0].Line22[0].f1_74[0]" format whole_dollars omit_zero;
+
+    line "23a" => "topmostSubform[0].Page1[0].f1_77[0]" format whole_dollars omit_zero;
+    line "23c" => "topmostSubform[0].Page1[0].f1_79[0]" format whole_dollars omit_zero;
+    line "23d" => "topmostSubform[0].Page1[0].f1_80[0]" format whole_dollars omit_zero;
+    line "23e" => "topmostSubform[0].Page1[0].f1_81[0]" format whole_dollars omit_zero;
+    line "24"  => "topmostSubform[0].Page1[0].f1_82[0]" format whole_dollars omit_zero;
+    line "25"  => "topmostSubform[0].Page1[0].f1_83[0]" format whole_dollars omit_zero;
+    line "26"  => "topmostSubform[0].Page1[0].f1_84[0]" format whole_dollars_parens omit_zero;
+
+    # Part II — Partnerships and S Corporations (Page 2)
+    fact taxpayer.ssn => "topmostSubform[0].Page2[0].f2_2[0]";
+    check rule sched_e_part2_yes => "topmostSubform[0].Page2[0].c2_1[0]" on "/1";
+    check rule sched_e_part2_no  => "topmostSubform[0].Page2[0].c2_1[1]" on "/2";
+
+    line "29a_h" => "topmostSubform[0].Page2[0].f2_36[0]" format whole_dollars omit_zero;
+    line "29a_k" => "topmostSubform[0].Page2[0].f2_39[0]" format whole_dollars omit_zero;
+    line "29b_g" => "topmostSubform[0].Page2[0].f2_40[0]" format whole_dollars omit_zero;
+    line "29b_i" => "topmostSubform[0].Page2[0].f2_42[0]" format whole_dollars omit_zero;
+    line "30"    => "topmostSubform[0].Page2[0].f2_45[0]" format whole_dollars omit_zero;
+    line "31"    => "topmostSubform[0].Page2[0].f2_46[0]" format whole_dollars omit_zero;
+    line "32"    => "topmostSubform[0].Page2[0].f2_47[0]" format whole_dollars_parens omit_zero;
+
+    # Part V — Summary (-> Schedule 1, line 5)
+    line "41" => "topmostSubform[0].Page2[0].f2_78[0]" format whole_dollars_parens;
+}

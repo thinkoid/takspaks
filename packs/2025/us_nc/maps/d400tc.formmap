@@ -1,0 +1,30 @@
+# Official 2025 North Carolina Form D-400TC Web-Fill field mapping table.
+# Source PDF: https://www.ncdor.gov/2025-d-400tc-web-fill-version/open
+# Verified against PDF metadata: ModDate 2025-10-02, AES-256 (V=5, R=6, empty user password),
+# pure AcroForm with instruction cover on PDF page 1 and form page on PDF page 2.
+
+form_map "D-400TC" {
+    jurisdiction nc;
+    tax_year 2025;
+    template_sha256 "ad5e5572836392707b47afc0d279ef1826f2fe63f60643b48b1c9305df4d10aa";
+    active_when rule nc_tc_required;
+
+    fact taxpayer.last_name => "y_d400wf_lname2_PG2" format upper;
+    fact taxpayer.ssn       => "y_d400tcwf_ssn";
+
+    # Part 1 — Credit for Income Tax Paid to Another State or Country
+    line "1"  => "y_d400tcwf_li1_good"  format whole_dollars_plain;
+    line "2"  => "y_d400tcwf_li2_good"  format whole_dollars_plain;
+    line "3"  => "y_d400tcwf_li3_good"  format decimal4;
+    line "4"  => "y_d400tcwf_li4_good"  format whole_dollars_plain;
+    line "5"  => "y_d400tcwf_li5_good"  format whole_dollars_plain;
+    line "6"  => "y_d400tcwf_li6_good"  format whole_dollars_plain;
+    line "7a" => "y_d400tcwf_li7a_good" format whole_dollars_plain;
+    line "7b" => "y_d400tcwf_li7b_good" omit_zero;
+
+    # Part 3 — Total Tax Credits (-> Form D-400, line 16)
+    line "16" => "y_d400tcwf_li16_good" format whole_dollars_plain;
+    line "17" => "y_d400tcwf_li17_good" format whole_dollars_plain;
+    line "18" => "y_d400tcwf_li18_good" format whole_dollars_plain;
+    line "20" => "y_d400tcwf_li20_good" format whole_dollars_plain;
+}

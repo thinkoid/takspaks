@@ -9,8 +9,10 @@ form_map "Schedule 3" {
 
     fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_02[0]";
 
-    # Part I — Nonrefundable Credits (Direct Foreign Tax Credit -> Form 1040, line 20)
+    # Part I — Nonrefundable Credits (Foreign Tax Credit & Form 8801 MTC -> Form 1040, line 20)
     line "1"  => "topmostSubform[0].Page1[0].f1_03[0]" format whole_dollars omit_zero;
+    line "6b" => "topmostSubform[0].Page1[0].f1_10[0]" format whole_dollars omit_zero;
+    line "7"  => "topmostSubform[0].Page1[0].f1_24[0]" format whole_dollars omit_zero;
     line "8"  => "topmostSubform[0].Page1[0].f1_25[0]" format whole_dollars omit_zero;
 
     # Part II — Other Payments and Refundable Credits (-> Form 1040, line 31)

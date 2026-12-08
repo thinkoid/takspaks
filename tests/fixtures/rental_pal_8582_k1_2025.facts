@@ -1,0 +1,60 @@
+# Synthetic 2025 fixture exercising Schedule E (Part I Rental + Part II K-1) and
+# Form 8582 (IRC 469 Passive Activity Loss Limitations):
+#   - MFJ couple: W-2 $124,000 + nonpassive S-Corp K-1 $6,000 -> magi_pal = $130,000
+#   - Active-participation rental property: $24,000 rent - $42,000 expenses = -$18,000
+#     current loss + $4,000 prior unallowed loss = -$22,000 total rental loss
+#   - Form 8582 Part II: $150,000 - $130,000 = $20,000 x 50% = $10,000 special rental
+#     allowance -> $10,000 rental loss allowed on Schedule E line 22/25
+#   - Schedule E line 41 = -$10,000 (Part I) + $6,000 (Part II) = -$4,000 -> Schedule 1 line 5
+
+tax_year 2025;
+
+record taxpayer {
+    status     = mfj;
+    dob        = 1981-05-11;
+    first_name = "Owen";
+    last_name  = "Nair";
+    ssn        = "000-00-8301";
+    address    = "144 Elmwood Ter";
+    city       = "Durham";
+    state      = "NC";
+    zip        = "27705";
+    nc_county  = "DURHA";
+}
+
+record spouse {
+    dob        = 1983-10-08;
+    first_name = "Priya";
+    last_name  = "Nair";
+    ssn        = "000-00-8302";
+}
+
+record rental {
+    address              = "78 Pinecrest Ct, Durham, NC 27707";
+    property_type        = "1";
+    fair_rental_days     = 365;
+    personal_use_days    = 0;
+    active_participation = true;
+    rents_received       = $24_000.00;
+    insurance            = $1_500.00;
+    mortgage_interest    = $14_000.00;
+    repairs              = $2_500.00;
+    taxes                = $4_000.00;
+    depreciation         = $20_000.00;
+    prior_unallowed_loss = $4_000.00;
+}
+
+document w2 {
+    employer     = "Piedmont Medical Devices";
+    wages        = $124_000.00;
+    fed_withheld = $16_000.00;
+    nc_withheld  = $4_500.00;
+}
+
+document k1_entity {
+    name            = "Triangle Design Studio Inc";
+    entity_kind     = s_corp;
+    ein             = "00-0008301";
+    is_passive      = false;
+    ordinary_income = $6_000.00;
+}

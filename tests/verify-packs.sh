@@ -100,8 +100,8 @@ NC_RULES="${REPO_ROOT}/packs/2025/us_nc/rules/us_nc_2025.rules"
 if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
         --rules "${FED_RULES}" --rules "${NC_RULES}" \
         --validate-map "${REPO_ROOT}/packs/2025" > "${WORK}/val_maps.txt" 2>&1; then
-    if grep -q "Validated 20 form maps: OK" "${WORK}/val_maps.txt"; then
-        pass "static formmap validation (20 form maps)"
+    if grep -q "Validated 26 form maps: OK" "${WORK}/val_maps.txt"; then
+        pass "static formmap validation (26 form maps)"
     else
         cat "${WORK}/val_maps.txt" >&2
         fail "unexpected --validate-map summary"
@@ -195,6 +195,10 @@ check_golden "w2_plus_se_ss_cap_2025" "${REPO_ROOT}/tests/fixtures/w2_plus_se_ss
 check_golden "retirement_ssa_pub590a_2025" "${REPO_ROOT}/tests/fixtures/retirement_ssa_pub590a_2025.facts"
 check_golden "sched1a_tips_ot_car_2025" "${REPO_ROOT}/tests/fixtures/sched1a_tips_ot_car_2025.facts"
 check_golden "form1116_ftc_2025" "${REPO_ROOT}/tests/fixtures/form1116_ftc_2025.facts"
+check_golden "amt_iso_6251_2025" "${REPO_ROOT}/tests/fixtures/amt_iso_6251_2025.facts"
+check_golden "amt_mtc_8801_2025" "${REPO_ROOT}/tests/fixtures/amt_mtc_8801_2025.facts"
+check_golden "rental_pal_8582_k1_2025" "${REPO_ROOT}/tests/fixtures/rental_pal_8582_k1_2025.facts"
+check_golden "nc_part_year_pn_tc_2025" "${REPO_ROOT}/tests/fixtures/nc_part_year_pn_tc_2025.facts"
 
 ###### 4. Fail-fast boundary checks (Direct FTC & single-employer SS overwithholding)
 
@@ -608,6 +612,86 @@ if [ -n "${TEMPLATES_DIR}" ] && [ -d "${TEMPLATES_DIR}" ]; then
     else
         cat "${WORK}/f1116_fill.err" >&2
         fail "live PDF packet fill failed for form1116_ftc_2025"
+    fi
+
+    AMT_OUT="${WORK}/packet_amt_2025"
+    mkdir -p "${AMT_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/amt_iso_6251_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${AMT_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/amt_fill.err"; then
+        AMT_COUNT=$(find "${AMT_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${AMT_COUNT}" -eq 5 ]; then
+            pass "live PDF packet fill (amt_iso_6251_2025 -> 5 PDFs)"
+        else
+            fail "expected 5 filled PDFs for amt_iso_6251_2025, got ${AMT_COUNT}"
+        fi
+    else
+        cat "${WORK}/amt_fill.err" >&2
+        fail "live PDF packet fill failed for amt_iso_6251_2025"
+    fi
+
+    MTC_OUT="${WORK}/packet_mtc_2025"
+    mkdir -p "${MTC_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/amt_mtc_8801_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${MTC_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/mtc_fill.err"; then
+        MTC_COUNT=$(find "${MTC_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${MTC_COUNT}" -eq 7 ]; then
+            pass "live PDF packet fill (amt_mtc_8801_2025 -> 7 PDFs)"
+        else
+            fail "expected 7 filled PDFs for amt_mtc_8801_2025, got ${MTC_COUNT}"
+        fi
+    else
+        cat "${WORK}/mtc_fill.err" >&2
+        fail "live PDF packet fill failed for amt_mtc_8801_2025"
+    fi
+
+    PAL_OUT="${WORK}/packet_pal_2025"
+    mkdir -p "${PAL_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/rental_pal_8582_k1_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${PAL_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/pal_fill.err"; then
+        PAL_COUNT=$(find "${PAL_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${PAL_COUNT}" -eq 5 ]; then
+            pass "live PDF packet fill (rental_pal_8582_k1_2025 -> 5 PDFs)"
+        else
+            fail "expected 5 filled PDFs for rental_pal_8582_k1_2025, got ${PAL_COUNT}"
+        fi
+    else
+        cat "${WORK}/pal_fill.err" >&2
+        fail "live PDF packet fill failed for rental_pal_8582_k1_2025"
+    fi
+
+    PNTC_OUT="${WORK}/packet_pntc_2025"
+    mkdir -p "${PNTC_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/nc_part_year_pn_tc_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${PNTC_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/pntc_fill.err"; then
+        PNTC_COUNT=$(find "${PNTC_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${PNTC_COUNT}" -eq 6 ]; then
+            pass "live PDF packet fill (nc_part_year_pn_tc_2025 -> 6 PDFs)"
+        else
+            fail "expected 6 filled PDFs for nc_part_year_pn_tc_2025, got ${PNTC_COUNT}"
+        fi
+    else
+        cat "${WORK}/pntc_fill.err" >&2
+        fail "live PDF packet fill failed for nc_part_year_pn_tc_2025"
     fi
 
     # Verify native taks CLI --verify-pack and direct --pack evaluation + 9-PDF fill (reverse order!).

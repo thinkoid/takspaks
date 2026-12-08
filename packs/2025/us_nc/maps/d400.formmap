@@ -51,10 +51,12 @@ form_map "D-400" {
     line "11"  => "y_d400wf_li11_page1_good" format whole_dollars_plain;
     line "12a" => "y_d400wf_li12a_pg1_good" format whole_dollars_plain;
     line "12b" => "y_d400wf_li12b_pg1_good" format whole_dollars_plain;
+    line "13"  => "y_d400wf_li13_page1_good" format decimal4 omit_zero;
     line "14"  => "y_d400wf_li14_pg1_good"  format whole_dollars_plain;
     line "15"  => "y_d400wf_li15_pg1_good"  format whole_dollars_plain;
 
     # Form page 2 (PDF page 3)
+    line "16"  => "y_d400wf_li16_pg2_good"  format whole_dollars_plain omit_zero;
     line "17"  => "y_d400wf_li17_pg2_good"  format whole_dollars_plain;
     line "19"  => "y_d400wf_li19_pg2_good"  format whole_dollars_plain;
     line "20a" => "y_d400wf_li20a_pg2_good" format whole_dollars_plain omit_zero;

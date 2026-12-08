@@ -1,0 +1,75 @@
+# Official 2025 North Carolina D-400 Schedule PN Web-Fill field mapping table.
+# Source PDF: https://www.ncdor.gov/2025-d-400-schedule-pn-web-fill-version/open
+# Verified against PDF metadata: ModDate 2025-10-02, AES-256 (V=5, R=6, empty user password),
+# pure AcroForm with instruction cover on PDF page 1 and form pages on PDF pages 2-3.
+
+form_map "D-400 Schedule PN" {
+    jurisdiction nc;
+    tax_year 2025;
+    template_sha256 "4863fc22c1d24ca62c790ea9a32d4bd701a10b8ca6eef712cf473796f93ddc65";
+    active_when rule nc_pn_required;
+
+    # Header (shared across PDF pages 2-3)
+    fact taxpayer.last_name => "y_d400schpnwf_lname2_PG2" format upper;
+    fact taxpayer.ssn       => "y_d400schpnwf_ssn";
+
+    # Part A — Residency Status
+    check rule nc_pn_tp_full   => "y_d400wf_Taxpayer_full-year1"        on "/Yes";
+    check rule nc_pn_tp_nonres => "y_d400wf_Taxpayer_nonresident1"      on "/Yes";
+    check rule nc_pn_tp_part   => "y_d400wf_Taxpayer_Pat-Yearresident1" on "/Yes";
+    check rule nc_pn_sp_full   => "y_d400wf_Spouse_full-year1"          on "/Yes";
+    check rule nc_pn_sp_nonres => "y_d400wf_Spouse_nonresident1"        on "/Yes";
+    check rule nc_pn_sp_part   => "y_d400wf_Spouse_Pat-Yearresident1"   on "/Yes";
+
+    fact nc_pn.taxpayer_began => "y_d400schswf_TaxpayerDateResidencyBegan";
+    fact nc_pn.taxpayer_ended => "y_d400schswf_TaxpayerDateResidencyEnded";
+    fact nc_pn.spouse_began   => "y_d400schswf_SpouseDateResidencyBegan";
+    fact nc_pn.spouse_ended   => "y_d400schswf_SpouseDateResidencyEnded";
+
+    # Part B — Allocation of Income (PDF page 2)
+    line "1_a"  => "y_d400schpnwf_li1_columnA"  format whole_dollars_plain omit_zero;
+    line "1_b"  => "y_d400schpnwf_li1_columnB"  format whole_dollars_plain omit_zero;
+    line "2_a"  => "y_d400schpnwf_li2_columnA"  format whole_dollars_plain omit_zero;
+    line "2_b"  => "y_d400schpnwf_li2_columnB"  format whole_dollars_plain omit_zero;
+    line "3_a"  => "y_d400schpnwf_li3_columnA"  format whole_dollars_plain omit_zero;
+    line "3_b"  => "y_d400schpnwf_li3_columnB"  format whole_dollars_plain omit_zero;
+    line "4_a"  => "y_d400schpnwf_li4_columnA"  format whole_dollars_plain omit_zero;
+    line "4_b"  => "y_d400schpnwf_li4_columnB"  format whole_dollars_plain omit_zero;
+    line "6_a"  => "y_d400schpnwf_li6_columnA"  format whole_dollars_plain omit_zero;
+    line "6_b"  => "y_d400schpnwf_li6_columnB"  format whole_dollars_plain omit_zero;
+    line "7_a"  => "y_d400schpnwf_li7_columnA"  format whole_dollars_plain omit_zero;
+    line "7_b"  => "y_d400schpnwf_li7_columnB"  format whole_dollars_plain omit_zero;
+    line "9_a"  => "y_d400schpnwf_li9_columnA"  format whole_dollars_plain omit_zero;
+    line "9_b"  => "y_d400schpnwf_li9_columnB"  format whole_dollars_plain omit_zero;
+    line "10_a" => "y_d400schpnwf_li10_columnA" format whole_dollars_plain omit_zero;
+    line "10_b" => "y_d400schpnwf_li10_columnB" format whole_dollars_plain omit_zero;
+    line "11_a" => "y_d400schpnwf_li11_columnA" format whole_dollars_plain omit_zero;
+    line "11_b" => "y_d400schpnwf_li11_columnB" format whole_dollars_plain omit_zero;
+    line "13_a" => "y_d400schpnwf_li13_columnA" format whole_dollars_plain omit_zero;
+    line "13_b" => "y_d400schpnwf_li13_columnB" format whole_dollars_plain omit_zero;
+    line "14_a" => "y_d400schpnwf_li14_columnA" format whole_dollars_plain omit_zero;
+    line "14_b" => "y_d400schpnwf_li14_columnB" format whole_dollars_plain omit_zero;
+    line "15_a" => "y_d400schpnwf_li15_columnA" format whole_dollars_plain omit_zero;
+    line "15_b" => "y_d400schpnwf_li15_columnB" format whole_dollars_plain omit_zero;
+    line "16_a" => "y_d400schpnwf_li16_columnA" format whole_dollars_plain;
+    line "16_b" => "y_d400schpnwf_li16_columnB" format whole_dollars_plain;
+
+    # Part B (continued) & Part C (PDF page 3)
+    line "17a_a" => "y_d400schpnwf_li17a_columnA" format whole_dollars_plain omit_zero;
+    line "17a_b" => "y_d400schpnwf_li17a_columnB" format whole_dollars_plain omit_zero;
+    line "18_a"  => "y_d400schpnwf_li18_columnA"  format whole_dollars_plain omit_zero;
+    line "18_b"  => "y_d400schpnwf_li18_columnB"  format whole_dollars_plain omit_zero;
+    line "19b_a" => "y_d400schpnwf_li19b_columnA" format whole_dollars_plain omit_zero;
+    line "19b_b" => "y_d400schpnwf_li19b_columnB" format whole_dollars_plain omit_zero;
+    line "19c_a" => "y_d400schpnwf_li19c_columnA" format whole_dollars_plain omit_zero;
+    line "19c_b" => "y_d400schpnwf_li19c_columnB" format whole_dollars_plain omit_zero;
+    line "19d_a" => "y_d400schpnwf_li19d_columnA" format whole_dollars_plain omit_zero;
+    line "19d_b" => "y_d400schpnwf_li19d_columnB" format whole_dollars_plain omit_zero;
+    line "20_a"  => "y_d400schpnwf_li20_columnA"  format whole_dollars_plain omit_zero;
+    line "20_b"  => "y_d400schpnwf_li20_columnB"  format whole_dollars_plain omit_zero;
+    line "21_a"  => "y_d400schpnwf_li21_columnA"  format whole_dollars_plain;
+    line "21_b"  => "y_d400schpnwf_li21_columnB"  format whole_dollars_plain;
+    line "22"    => "y_d400schpnwf_li22"          format whole_dollars_plain;
+    line "23"    => "y_d400schpnwf_li23"          format whole_dollars_plain;
+    line "24"    => "y_d400schpnwf_li24"          format decimal4;
+}
