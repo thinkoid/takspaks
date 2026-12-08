@@ -41,10 +41,13 @@ form_map "D-400" {
 
     # Form page 1 (PDF page 2)
     check rule nc_uses_std_deduction => "y_d400wf_ncstandarddeduction" on "/Yes";
+    check rule nc_uses_itemized      => "y_d400wf_ncitemizeddeduction" on "/Yes";
     line "6"   => "y_d400wf_li6_good"       format whole_dollars_plain;
     line "7"   => "y_d400wf_li7_good"       format whole_dollars_plain omit_zero;
     line "8"   => "y_d400wf_li8_good"       format whole_dollars_plain;
     line "9"   => "y_d400wf_li9_good"       format whole_dollars_plain omit_zero;
+    line "10a" => "y_d400wf_li10a_good"     omit_zero;
+    line "10b" => "y_d400wf_li10b_good"     format whole_dollars_plain omit_zero;
     line "11"  => "y_d400wf_li11_page1_good" format whole_dollars_plain;
     line "12a" => "y_d400wf_li12a_pg1_good" format whole_dollars_plain;
     line "12b" => "y_d400wf_li12b_pg1_good" format whole_dollars_plain;

@@ -1,0 +1,41 @@
+# Synthetic 2025 Single HSA fixture exercising partial-year proration (6/12),
+# rollover exclusion (line 14b), taxable non-qualified distribution (line 16 ->
+# Schedule 1 line 8f), and 20% additional tax (line 17b -> Schedule 2 line 17c).
+#
+#   - Self-only 6 months: Line 3/5/6/8 = round_dollar($4,300 * 6/12) = $2,150
+#   - W-2 Code W = $500, direct = $1,500 -> Line 12 = $1,650, Line 13 = $1,500
+#   - Distributions = $3,000, rollover = $500 -> Line 14c = $2,500
+#   - Qualified medical = $1,500 -> Line 16 = $1,000 -> Sched 1 line 8f/9/10
+#   - Age 40 (no exception) -> Line 17b = 20% * $1,000 = $200 -> Sched 2 line 17c/18/21
+
+tax_year 2025;
+
+record taxpayer {
+    status     = single;
+    dob        = 1985-08-12;
+    first_name = "Alex";
+    last_name  = "Rivera";
+    ssn        = "000-00-6201";
+    address    = "55 Elmwood Ave";
+    city       = "Asheville";
+    state      = "NC";
+    zip        = "28801";
+    nc_county  = "BUNCO";
+}
+
+record hsa {
+    coverage                   = self_only;
+    months_eligible            = 6;
+    direct_contributions       = $1_500.00;
+    distributions              = $3_000.00;
+    rollover_distributions     = $500.00;
+    qualified_medical_expenses = $1_500.00;
+}
+
+document w2 {
+    employer             = "Blue Ridge Design Co";
+    wages                = $70_000.00;
+    fed_withheld         = $7_000.00;
+    hsa_employer_contrib = $500.00;
+    nc_withheld          = $2_500.00;
+}

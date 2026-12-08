@@ -1,0 +1,46 @@
+# Synthetic 2025 HOH fixture exercising refundable Additional Child Tax Credit
+# (Schedule 8812 Part II-A -> Form 1040 line 28) and HOH NC Child Deduction.
+#
+#   - HOH wages = $32,000; std ded = $23,625 -> taxable = $8,375 -> tax = $838
+#   - 2 qualifying children: CTC = $4,400 -> nonrefundable $838 (1040 line 19),
+#     remaining $3,562 capped at 2 x $1,700 = $3,400; 15% * ($32k - $2.5k) = $4,425
+#     -> refundable ACTC = $3,400 (1040 line 28) -> total refund = $3,900
+#   - NC D-400: HOH AGI $32,000 ($30k..$45k bracket -> $2,500/child) -> 10a=2, 10b=$5,000
+
+tax_year 2025;
+
+record taxpayer {
+    status     = hoh;
+    dob        = 1991-09-09;
+    first_name = "Tasha";
+    last_name  = "Williams";
+    ssn        = "000-00-7401";
+    address    = "77 Birch St";
+    city       = "Wilmington";
+    state      = "NC";
+    zip        = "28401";
+    nc_county  = "NEWHA";
+}
+
+document dependent {
+    first_name   = "Noah";
+    last_name    = "Williams";
+    ssn          = "000-00-7411";
+    relationship = "Son";
+    dob          = 2017-03-15;
+}
+
+document dependent {
+    first_name   = "Zoe";
+    last_name    = "Williams";
+    ssn          = "000-00-7412";
+    relationship = "Daughter";
+    dob          = 2021-10-02;
+}
+
+document w2 {
+    employer     = "Coastal Health Clinic";
+    wages        = $32_000.00;
+    fed_withheld = $500.00;
+    nc_withheld  = $300.00;
+}

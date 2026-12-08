@@ -11,6 +11,8 @@ schema "us_individual.schema";
 import federal;
 
 const nc_flat_rate : rational = 0.0425;
+const nc_mortgage_prop_cap : money = $20_000.00;
+const nc_medical_agi_floor_rate : rational = 0.075;
 
 table nc_base_std_deduction (filing_status -> money) {
     single => $12_750.00;
@@ -32,17 +34,109 @@ rule nc_adjusted_gross_plus : money cite "NC D-400, line 8" =
 rule nc_deductions : money cite "NC D-400 Schedule S, Part B / line 9" =
     round_dollar(sum(f1099_int, us_treasury_interest));
 
-rule nc_standard_deduction : money cite "NC D-400, line 11" =
+rule nc_standard_deduction : money cite "NC D-400, line 11 (standard deduction)" =
     if taxpayer.status == filing_status.mfs and taxpayer.mfs_spouse_itemizes then
         $0.00
     else
         lookup(nc_base_std_deduction, taxpayer.status);
 
+# --- NC D-400 Schedule A (Itemized Deductions) ------------------------------
+
+rule nc_sched_a_mortgage : money cite "NC D-400 Schedule A, line 1" =
+    if has(itemized) then
+        round_dollar(
+            max($0.00, itemized.mortgage_interest_1098)
+            + max($0.00, itemized.mortgage_interest_other)
+            + max($0.00, itemized.mortgage_points_other)
+        )
+    else
+        $0.00;
+
+rule nc_sched_a_real_estate_tax : money cite "NC D-400 Schedule A, line 2" =
+    if has(itemized) then round_dollar(max($0.00, itemized.real_estate_tax)) else $0.00;
+
+rule nc_sched_a_line3 : money cite "NC D-400 Schedule A, line 3" =
+    nc_sched_a_mortgage + nc_sched_a_real_estate_tax;
+
+rule nc_sched_a_line5 : money cite "NC D-400 Schedule A, line 5 ($20,000 cap)" =
+    min(nc_sched_a_line3, nc_mortgage_prop_cap);
+
+rule nc_sched_a_charity : money cite "NC D-400 Schedule A, line 6" =
+    federal.sched_a_charity_total;
+
+rule nc_sched_a_medical_raw : money cite "NC D-400 Schedule A, line 7a" =
+    if has(itemized) then round_dollar(max($0.00, itemized.medical_expenses)) else $0.00;
+
+rule nc_sched_a_medical_floor : money cite "NC D-400 Schedule A, line 7c (7.5% of Federal AGI)" =
+    round_dollar(max($0.00, fed_agi) * nc_medical_agi_floor_rate);
+
+rule nc_sched_a_medical : money cite "NC D-400 Schedule A, line 7d" =
+    max($0.00, nc_sched_a_medical_raw - nc_sched_a_medical_floor);
+
+rule nc_sched_a_claim_of_right : money cite "NC D-400 Schedule A, line 8" =
+    if has(itemized) then round_dollar(max($0.00, itemized.claim_of_right_repayment)) else $0.00;
+
+rule nc_itemized_deduction : money cite "NC D-400 Schedule A, line 10" =
+    nc_sched_a_line5
+    + nc_sched_a_charity
+    + nc_sched_a_medical
+    + nc_sched_a_claim_of_right;
+
+rule nc_uses_itemized : bool cite "NC D-400, line 11 itemized deduction circle" =
+    has(itemized)
+    and (
+        nc_itemized_deduction > nc_standard_deduction
+        or (taxpayer.status == filing_status.mfs and taxpayer.mfs_spouse_itemizes and nc_itemized_deduction > $0.00)
+        or itemized.elect_itemized_nc
+    );
+
 rule nc_uses_std_deduction : bool cite "NC D-400, line 11 standard deduction circle" =
-    nc_standard_deduction > $0.00;
+    not nc_uses_itemized and nc_standard_deduction > $0.00;
+
+rule nc_deduction_line11 : money cite "NC D-400, line 11" =
+    if nc_uses_itemized then nc_itemized_deduction else nc_standard_deduction;
+
+# --- NC Child Deduction (D-400 lines 10a/10b, 2025 NCDOR table) -------------
+
+rule nc_child_deduction_per_child : money cite "NC D-400, Child Deduction Table (2025)" =
+    if taxpayer.status == filing_status.mfj or taxpayer.status == filing_status.qss then
+        if fed_agi <= $40_000.00 then $3_000.00
+        else if fed_agi <= $60_000.00 then $2_500.00
+        else if fed_agi <= $80_000.00 then $2_000.00
+        else if fed_agi <= $100_000.00 then $1_500.00
+        else if fed_agi <= $120_000.00 then $1_000.00
+        else if fed_agi <= $140_000.00 then $500.00
+        else $0.00
+    else if taxpayer.status == filing_status.hoh then
+        if fed_agi <= $30_000.00 then $3_000.00
+        else if fed_agi <= $45_000.00 then $2_500.00
+        else if fed_agi <= $60_000.00 then $2_000.00
+        else if fed_agi <= $75_000.00 then $1_500.00
+        else if fed_agi <= $90_000.00 then $1_000.00
+        else if fed_agi <= $105_000.00 then $500.00
+        else $0.00
+    else
+        if fed_agi <= $20_000.00 then $3_000.00
+        else if fed_agi <= $30_000.00 then $2_500.00
+        else if fed_agi <= $40_000.00 then $2_000.00
+        else if fed_agi <= $50_000.00 then $1_500.00
+        else if fed_agi <= $60_000.00 then $1_000.00
+        else if fed_agi <= $70_000.00 then $500.00
+        else $0.00;
+
+rule nc_child_count : int cite "NC D-400, line 10a" =
+    if federal.ctc_num_qualifying_children > 0
+       and (federal.ctc_odc_nonrefundable > $0.00 or federal.actc_credit > $0.00)
+       and nc_child_deduction_per_child > $0.00 then
+        federal.ctc_num_qualifying_children
+    else
+        0;
+
+rule nc_child_deduction : money cite "NC D-400, line 10b" =
+    nc_child_deduction_per_child * nc_child_count;
 
 rule nc_total_deductions : money cite "NC D-400, line 12a" =
-    nc_deductions + nc_standard_deduction;
+    nc_deductions + nc_child_deduction + nc_deduction_line11;
 
 rule nc_taxable_income : money cite "NC D-400, lines 12b and 14" =
     max($0.00, nc_adjusted_gross_plus - nc_total_deductions);
@@ -78,7 +172,9 @@ form "D-400" {
     "7"   = nc_additions;
     "8"   = nc_adjusted_gross_plus;
     "9"   = nc_deductions;
-    "11"  = nc_standard_deduction;
+    "10a" = nc_child_count;
+    "10b" = nc_child_deduction;
+    "11"  = nc_deduction_line11;
     "12a" = nc_total_deductions;
     "12b" = nc_taxable_income;
     "14"  = nc_taxable_income;
@@ -93,6 +189,20 @@ form "D-400" {
     "27"  = nc_tax_due;
     "28"  = nc_overpayment;
     "34"  = nc_overpayment;
+}
+
+form "D-400 Schedule A" {
+    "1"  = if nc_uses_itemized then nc_sched_a_mortgage else $0.00;
+    "2"  = if nc_uses_itemized then nc_sched_a_real_estate_tax else $0.00;
+    "3"  = if nc_uses_itemized then nc_sched_a_line3 else $0.00;
+    "5"  = if nc_uses_itemized then nc_sched_a_line5 else $0.00;
+    "6"  = if nc_uses_itemized then nc_sched_a_charity else $0.00;
+    "7a" = if nc_uses_itemized then nc_sched_a_medical_raw else $0.00;
+    "7b" = if nc_uses_itemized and nc_sched_a_medical_raw > $0.00 then fed_agi else $0.00;
+    "7c" = if nc_uses_itemized and nc_sched_a_medical_raw > $0.00 then nc_sched_a_medical_floor else $0.00;
+    "7d" = if nc_uses_itemized then nc_sched_a_medical else $0.00;
+    "8"  = if nc_uses_itemized then nc_sched_a_claim_of_right else $0.00;
+    "10" = if nc_uses_itemized then nc_itemized_deduction else $0.00;
 }
 
 form "D-400 Schedule S" {

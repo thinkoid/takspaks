@@ -1,0 +1,46 @@
+# Official 2025 IRS Schedule A (Form 1040) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f1040sa--2025.pdf
+# Verified against PDF metadata: Title "2025 Schedule A (Form 1040)", Created 2025-12-18 (Cat. No. 17145C).
+
+form_map "Schedule A" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "c14acf3478f4c33f27ac6e8ecd9f94b6fb25b16745b341728bd27847d2ef56bb";
+    active_when rule fed_uses_itemized;
+
+    fact taxpayer.ssn => "form1[0].Page1[0].f1_2[0]";
+
+    # Medical and Dental Expenses
+    line "1"  => "form1[0].Page1[0].f1_3[0]" format whole_dollars omit_zero;
+    line "2"  => "form1[0].Page1[0].Line2_ReadOrder[0].f1_4[0]" format whole_dollars omit_zero;
+    line "3"  => "form1[0].Page1[0].f1_5[0]" format whole_dollars omit_zero;
+    line "4"  => "form1[0].Page1[0].f1_6[0]" format whole_dollars omit_zero;
+
+    # Taxes You Paid (2025 P.L. 119-21 $40k/$20k SALT cap with phase-down)
+    check rule sched_a_use_sales_tax => "form1[0].Page1[0].c1_1[0]" on "/1";
+    line "5a" => "form1[0].Page1[0].f1_7[0]"  format whole_dollars omit_zero;
+    line "5b" => "form1[0].Page1[0].f1_8[0]"  format whole_dollars omit_zero;
+    line "5c" => "form1[0].Page1[0].f1_9[0]"  format whole_dollars omit_zero;
+    line "5d" => "form1[0].Page1[0].f1_10[0]" format whole_dollars omit_zero;
+    line "5e" => "form1[0].Page1[0].f1_11[0]" format whole_dollars omit_zero;
+    line "6"  => "form1[0].Page1[0].f1_13[0]" format whole_dollars omit_zero;
+    line "7"  => "form1[0].Page1[0].f1_14[0]" format whole_dollars omit_zero;
+
+    # Interest You Paid
+    line "8a" => "form1[0].Page1[0].f1_15[0]" format whole_dollars omit_zero;
+    line "8b" => "form1[0].Page1[0].f1_17[0]" format whole_dollars omit_zero;
+    line "8c" => "form1[0].Page1[0].f1_18[0]" format whole_dollars omit_zero;
+    line "8e" => "form1[0].Page1[0].f1_20[0]" format whole_dollars omit_zero;
+    line "10" => "form1[0].Page1[0].f1_22[0]" format whole_dollars omit_zero;
+
+    # Gifts to Charity
+    line "11" => "form1[0].Page1[0].f1_23[0]" format whole_dollars omit_zero;
+    line "12" => "form1[0].Page1[0].f1_24[0]" format whole_dollars omit_zero;
+    line "13" => "form1[0].Page1[0].f1_25[0]" format whole_dollars omit_zero;
+    line "14" => "form1[0].Page1[0].f1_26[0]" format whole_dollars omit_zero;
+
+    # Other Itemized Deductions & Total
+    line "16" => "form1[0].Page1[0].f1_29[0]" format whole_dollars omit_zero;
+    line "17" => "form1[0].Page1[0].f1_30[0]" format whole_dollars;
+    check rule sched_a_line18_elect => "form1[0].Page1[0].Line18_ReadOrder[0].c1_3[0]" on "/1";
+}

@@ -1,0 +1,21 @@
+# Fail-fast boundary fixture: combined W-2 Code W + direct HSA contributions
+# ($2,000 + $2,500 = $4,500) exceed 2025 self-only limit ($4,300).
+
+tax_year 2025;
+
+record taxpayer {
+    status = single;
+    dob    = 1990-01-15;
+}
+
+record hsa {
+    coverage             = self_only;
+    direct_contributions = $2_500.00;
+}
+
+document w2 {
+    employer             = "Excess Contrib LLC";
+    wages                = $80_000.00;
+    fed_withheld         = $10_000.00;
+    hsa_employer_contrib = $2_000.00;
+}

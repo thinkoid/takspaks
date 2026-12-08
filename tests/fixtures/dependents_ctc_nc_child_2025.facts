@@ -1,0 +1,57 @@
+# Synthetic 2025 MFJ family fixture exercising Dependents, 2025 Schedule 8812
+# ($2,200 x 2 qualifying children + $500 x 1 college-age ODC = $4,900 -> 1040
+# line 19), and 2025 NC Child Deduction ($1,500 x 2 = $3,000 at $95k MFJ AGI).
+
+tax_year 2025;
+
+record taxpayer {
+    status     = mfj;
+    dob        = 1983-01-25;
+    first_name = "Elena";
+    last_name  = "Morales";
+    ssn        = "000-00-7301";
+    address    = "18 Sycamore Way";
+    city       = "Greensboro";
+    state      = "NC";
+    zip        = "27401";
+    nc_county  = "GUILF";
+}
+
+record spouse {
+    dob        = 1984-06-14;
+    first_name = "Carlos";
+    last_name  = "Morales";
+    ssn        = "000-00-7302";
+}
+
+document dependent {
+    first_name   = "Maya";
+    last_name    = "Morales";
+    ssn          = "000-00-7311";
+    relationship = "Daughter";
+    dob          = 2015-04-10;
+}
+
+document dependent {
+    first_name   = "Leo";
+    last_name    = "Morales";
+    ssn          = "000-00-7312";
+    relationship = "Son";
+    dob          = 2019-11-22;
+}
+
+document dependent {
+    first_name        = "Sofia";
+    last_name         = "Morales";
+    ssn               = "000-00-7313";
+    relationship      = "Daughter";
+    dob               = 2006-08-03;
+    full_time_student = true;
+}
+
+document w2 {
+    employer     = "Triad Engineering Co";
+    wages        = $95_000.00;
+    fed_withheld = $6_000.00;
+    nc_withheld  = $3_000.00;
+}

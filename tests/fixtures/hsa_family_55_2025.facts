@@ -1,0 +1,45 @@
+# Synthetic 2025 MFJ HSA fixture exercising Form 8889 Part I & Part II:
+#   - Taxpayer age 56 on 2025-12-31, married with family HDHP ->
+#     Line 3 = $8,550 base family limit, Line 7 = $1,000 catch-up, Line 8 = $9,550
+#   - W-2 Box 12 Code W employer/cafeteria contributions = $3,500 (Line 9/11)
+#   - Direct contributions = $5,000 (Line 2) -> Line 12 = $6,050, Line 13 = $5,000
+#     -> Schedule 1 line 13/26 -> Form 1040 line 10
+#   - Qualified medical distributions $2,200 fully offset $2,200 distributions -> $0 taxable
+
+tax_year 2025;
+
+record taxpayer {
+    status     = mfj;
+    dob        = 1969-06-15;
+    first_name = "Robin";
+    last_name  = "Nguyen";
+    ssn        = "000-00-6101";
+    address    = "204 Dogwood Ln";
+    city       = "Raleigh";
+    state      = "NC";
+    zip        = "27609";
+    nc_county  = "WAKE";
+}
+
+record spouse {
+    dob        = 1972-04-20;
+    first_name = "Sam";
+    last_name  = "Nguyen";
+    ssn        = "000-00-6102";
+}
+
+record hsa {
+    coverage                   = family;
+    months_eligible            = 12;
+    direct_contributions       = $5_000.00;
+    distributions              = $2_200.00;
+    qualified_medical_expenses = $2_200.00;
+}
+
+document w2 {
+    employer             = "Research Triangle Labs";
+    wages                = $125_000.00;
+    fed_withheld         = $11_000.00;
+    hsa_employer_contrib = $3_500.00;
+    nc_withheld          = $4_200.00;
+}

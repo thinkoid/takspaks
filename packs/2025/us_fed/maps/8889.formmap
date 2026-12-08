@@ -1,0 +1,36 @@
+# Official 2025 IRS Form 8889 (Health Savings Accounts) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f8889--2025.pdf
+# Verified against PDF metadata: Title "2025 Form 8889", Created 2025-12-05 (Cat. No. 37621P).
+
+form_map "8889" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "15ed4587f75bec57b0b343dfd001b4016f09698af970afee633ca1a364d5f49f";
+    active_when rule form_8889_required;
+
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_2[0]";
+
+    # Part I — HSA Contributions and Deduction
+    check rule hsa_is_self_only => "topmostSubform[0].Page1[0].c1_1[0]" on "/1";
+    check rule hsa_is_family    => "topmostSubform[0].Page1[0].c1_1[1]" on "/2";
+
+    line "2"   => "topmostSubform[0].Page1[0].f1_3[0]"  format whole_dollars omit_zero;
+    line "3"   => "topmostSubform[0].Page1[0].f1_4[0]"  format whole_dollars omit_zero;
+    line "5"   => "topmostSubform[0].Page1[0].f1_6[0]"  format whole_dollars omit_zero;
+    line "6"   => "topmostSubform[0].Page1[0].f1_7[0]"  format whole_dollars omit_zero;
+    line "7"   => "topmostSubform[0].Page1[0].f1_8[0]"  format whole_dollars omit_zero;
+    line "8"   => "topmostSubform[0].Page1[0].f1_9[0]"  format whole_dollars omit_zero;
+    line "9"   => "topmostSubform[0].Page1[0].f1_10[0]" format whole_dollars omit_zero;
+    line "11"  => "topmostSubform[0].Page1[0].f1_12[0]" format whole_dollars omit_zero;
+    line "12"  => "topmostSubform[0].Page1[0].f1_13[0]" format whole_dollars omit_zero;
+    line "13"  => "topmostSubform[0].Page1[0].f1_14[0]" format whole_dollars omit_zero;
+
+    # Part II — HSA Distributions
+    line "14a" => "topmostSubform[0].Page1[0].f1_15[0]" format whole_dollars omit_zero;
+    line "14b" => "topmostSubform[0].Page1[0].f1_16[0]" format whole_dollars omit_zero;
+    line "14c" => "topmostSubform[0].Page1[0].f1_17[0]" format whole_dollars omit_zero;
+    line "15"  => "topmostSubform[0].Page1[0].f1_18[0]" format whole_dollars omit_zero;
+    line "16"  => "topmostSubform[0].Page1[0].f1_19[0]" format whole_dollars omit_zero;
+    check rule hsa_penalty_exception => "topmostSubform[0].Page1[0].c1_2[0]" on "/1";
+    line "17b" => "topmostSubform[0].Page1[0].f1_20[0]" format whole_dollars omit_zero;
+}

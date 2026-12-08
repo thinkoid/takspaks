@@ -1,0 +1,43 @@
+# Synthetic 2025 high-income MFJ fixture exercising the 2025 P.L. 119-21 SALT
+# cap phase-down ($40,000 - 30% * ($550,000 - $500,000) = $25,000) and Federal
+# vs. NC independent deduction choice (Federal itemizes $52,000 > $31,500 while
+# NC takes standard $25,500 > $25,000 itemized).
+
+tax_year 2025;
+
+record taxpayer {
+    status     = mfj;
+    dob        = 1978-02-11;
+    first_name = "Avery";
+    last_name  = "Brooks";
+    ssn        = "000-00-7201";
+    address    = "900 Highland Ridge Dr";
+    city       = "Charlotte";
+    state      = "NC";
+    zip        = "28207";
+    nc_county  = "MECKL";
+}
+
+record spouse {
+    dob        = 1979-08-30;
+    first_name = "Dana";
+    last_name  = "Brooks";
+    ssn        = "000-00-7202";
+}
+
+record itemized {
+    real_estate_tax        = $15_000.00;
+    mortgage_interest_1098 = $22_000.00;
+    charity_cash           = $5_000.00;
+}
+
+document w2 {
+    employer          = "Queen City Capital LLC";
+    wages             = $550_000.00;
+    fed_withheld      = $120_000.00;
+    ss_wages          = $176_100.00;
+    ss_withheld       = $10_918.20;
+    medicare_wages    = $550_000.00;
+    medicare_withheld = $10_675.00;
+    nc_withheld       = $23_000.00;
+}

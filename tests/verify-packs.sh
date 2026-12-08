@@ -100,8 +100,8 @@ NC_RULES="${REPO_ROOT}/packs/2025/us_nc/rules/us_nc_2025.rules"
 if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
         --rules "${FED_RULES}" --rules "${NC_RULES}" \
         --validate-map "${REPO_ROOT}/packs/2025" > "${WORK}/val_maps.txt" 2>&1; then
-    if grep -q "Validated 11 form maps: OK" "${WORK}/val_maps.txt"; then
-        pass "static formmap validation (11 form maps)"
+    if grep -q "Validated 15 form maps: OK" "${WORK}/val_maps.txt"; then
+        pass "static formmap validation (15 form maps)"
     else
         cat "${WORK}/val_maps.txt" >&2
         fail "unexpected --validate-map summary"
@@ -184,6 +184,12 @@ check_golden "ftc_mfj_cap_2025" "${REPO_ROOT}/tests/fixtures/ftc_mfj_cap_2025.fa
 check_golden "sched1_adjustments_2025" "${REPO_ROOT}/tests/fixtures/sched1_adjustments_2025.facts"
 check_golden "w2_medicare_excess_ss_2025" "${REPO_ROOT}/tests/fixtures/w2_medicare_excess_ss_2025.facts"
 check_golden "mfj_addl_medicare_refund_2025" "${REPO_ROOT}/tests/fixtures/mfj_addl_medicare_refund_2025.facts"
+check_golden "hsa_family_55_2025" "${REPO_ROOT}/tests/fixtures/hsa_family_55_2025.facts"
+check_golden "hsa_nonqual_dist_2025" "${REPO_ROOT}/tests/fixtures/hsa_nonqual_dist_2025.facts"
+check_golden "itemized_fed_nc_2025" "${REPO_ROOT}/tests/fixtures/itemized_fed_nc_2025.facts"
+check_golden "salt_phaseout_high_income_2025" "${REPO_ROOT}/tests/fixtures/salt_phaseout_high_income_2025.facts"
+check_golden "dependents_ctc_nc_child_2025" "${REPO_ROOT}/tests/fixtures/dependents_ctc_nc_child_2025.facts"
+check_golden "dependents_actc_refundable_2025" "${REPO_ROOT}/tests/fixtures/dependents_actc_refundable_2025.facts"
 
 ###### 4. Fail-fast boundary checks (Direct FTC & single-employer SS overwithholding)
 
@@ -209,6 +215,17 @@ elif grep -q "Form 843" "${WORK}/ss_over.err"; then
 else
     cat "${WORK}/ss_over.err" >&2
     fail "ss_single_employer_over_2025 failed without Form 843 diagnostic"
+fi
+
+if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+        --facts "${REPO_ROOT}/tests/fixtures/hsa_excess_over_2025.facts" \
+        --rules "${FED_RULES}" > "${WORK}/hsa_over.out" 2>"${WORK}/hsa_over.err"; then
+    fail "hsa_excess_over_2025 should have failed fast"
+elif grep -q "Form 5329" "${WORK}/hsa_over.err"; then
+    pass "fail-fast: hsa_excess_over_2025"
+else
+    cat "${WORK}/hsa_over.err" >&2
+    fail "hsa_excess_over_2025 failed without Form 5329 diagnostic"
 fi
 
 ###### 5. tools/fetch-templates.sh --check offline verification
@@ -404,6 +421,66 @@ if [ -n "${TEMPLATES_DIR}" ] && [ -d "${TEMPLATES_DIR}" ]; then
     else
         cat "${WORK}/w2m_fill.err" >&2
         fail "live PDF packet fill failed for w2_medicare_excess_ss_2025"
+    fi
+
+    HSA_OUT="${WORK}/packet_hsa_2025"
+    mkdir -p "${HSA_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/hsa_nonqual_dist_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${HSA_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/hsa_fill.err"; then
+        HSA_COUNT=$(find "${HSA_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${HSA_COUNT}" -eq 5 ]; then
+            pass "live PDF packet fill (hsa_nonqual_dist_2025 -> 5 PDFs)"
+        else
+            fail "expected 5 filled PDFs for hsa_nonqual_dist_2025, got ${HSA_COUNT}"
+        fi
+    else
+        cat "${WORK}/hsa_fill.err" >&2
+        fail "live PDF packet fill failed for hsa_nonqual_dist_2025"
+    fi
+
+    ITEM_OUT="${WORK}/packet_itemized_2025"
+    mkdir -p "${ITEM_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/itemized_fed_nc_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${ITEM_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/item_fill.err"; then
+        ITEM_COUNT=$(find "${ITEM_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${ITEM_COUNT}" -eq 4 ]; then
+            pass "live PDF packet fill (itemized_fed_nc_2025 -> 4 PDFs)"
+        else
+            fail "expected 4 filled PDFs for itemized_fed_nc_2025, got ${ITEM_COUNT}"
+        fi
+    else
+        cat "${WORK}/item_fill.err" >&2
+        fail "live PDF packet fill failed for itemized_fed_nc_2025"
+    fi
+
+    DEP_OUT="${WORK}/packet_dep_2025"
+    mkdir -p "${DEP_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/dependents_actc_refundable_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${DEP_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/dep_fill.err"; then
+        DEP_COUNT=$(find "${DEP_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${DEP_COUNT}" -eq 3 ]; then
+            pass "live PDF packet fill (dependents_actc_refundable_2025 -> 3 PDFs)"
+        else
+            fail "expected 3 filled PDFs for dependents_actc_refundable_2025, got ${DEP_COUNT}"
+        fi
+    else
+        cat "${WORK}/dep_fill.err" >&2
+        fail "live PDF packet fill failed for dependents_actc_refundable_2025"
     fi
 
     # Verify native taks CLI --verify-pack and direct --pack evaluation + 9-PDF fill (reverse order!).

@@ -1,0 +1,47 @@
+# Official 2025 IRS Schedule 8812 (Form 1040) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f1040s8--2025.pdf
+# Verified against PDF metadata: Title "2025 Schedule 8812 (Form 1040)", Created 2025-12-19 (Cat. No. 59761M).
+
+form_map "Schedule 8812" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "6936462d67e2309d14a795aa0b88ef613cc6d79617431cfda3a2edf44aea52db";
+    active_when rule schedule_8812_required;
+
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_2[0]";
+
+    # Part I — Child Tax Credit and Credit for Other Dependents
+    line "1"  => "topmostSubform[0].Page1[0].f1_3[0]"  format whole_dollars;
+    line "3"  => "topmostSubform[0].Page1[0].f1_8[0]"  format whole_dollars;
+    line "4"  => "topmostSubform[0].Page1[0].f1_9[0]"  omit_zero;
+    line "5"  => "topmostSubform[0].Page1[0].f1_10[0]" format whole_dollars omit_zero;
+    line "6"  => "topmostSubform[0].Page1[0].Line6ReadOrder[0].f1_11[0]" omit_zero;
+    line "7"  => "topmostSubform[0].Page1[0].f1_12[0]" format whole_dollars omit_zero;
+    line "8"  => "topmostSubform[0].Page1[0].f1_13[0]" format whole_dollars;
+    line "9"  => "topmostSubform[0].Page1[0].f1_14[0]" format whole_dollars;
+    line "10" => "topmostSubform[0].Page1[0].f1_15[0]" format whole_dollars;
+    line "11" => "topmostSubform[0].Page1[0].f1_16[0]" format whole_dollars;
+    line "12" => "topmostSubform[0].Page1[0].f1_17[0]" format whole_dollars;
+    check rule ctc_line12_no  => "topmostSubform[0].Page1[0].c1_1[0]" on "/1";
+    check rule ctc_line12_yes => "topmostSubform[0].Page1[0].c1_1[1]" on "/2";
+    line "13" => "topmostSubform[0].Page1[0].f1_18[0]" format whole_dollars;
+    line "14" => "topmostSubform[0].Page1[0].f1_19[0]" format whole_dollars;
+
+    # Part II-A & II-B — Additional Child Tax Credit (refundable -> 1040 line 28)
+    line "16a" => "topmostSubform[0].Page2[0].f2_2[0]"  format whole_dollars omit_zero;
+    line "16b" => "topmostSubform[0].Page2[0].f2_4[0]"  format whole_dollars omit_zero;
+    line "17"  => "topmostSubform[0].Page2[0].f2_5[0]"  format whole_dollars omit_zero;
+    line "18a" => "topmostSubform[0].Page2[0].f2_6[0]"  format whole_dollars omit_zero;
+    check rule actc_line19_no  => "topmostSubform[0].Page2[0].c2_1[0]" on "/1";
+    check rule actc_line19_yes => "topmostSubform[0].Page2[0].c2_1[1]" on "/2";
+    line "19"  => "topmostSubform[0].Page2[0].f2_8[0]"  format whole_dollars omit_zero;
+    line "20"  => "topmostSubform[0].Page2[0].f2_9[0]"  format whole_dollars omit_zero;
+    check rule actc_line20_no  => "topmostSubform[0].Page2[0].c2_2[0]" on "/1";
+    check rule actc_line20_yes => "topmostSubform[0].Page2[0].c2_2[1]" on "/2";
+    line "21"  => "topmostSubform[0].Page2[0].f2_10[0]" format whole_dollars omit_zero;
+    line "23"  => "topmostSubform[0].Page2[0].f2_12[0]" format whole_dollars omit_zero;
+    line "24"  => "topmostSubform[0].Page2[0].f2_13[0]" format whole_dollars omit_zero;
+    line "25"  => "topmostSubform[0].Page2[0].f2_14[0]" format whole_dollars omit_zero;
+    line "26"  => "topmostSubform[0].Page2[0].f2_15[0]" format whole_dollars omit_zero;
+    line "27"  => "topmostSubform[0].Page2[0].f2_16[0]" format whole_dollars omit_zero;
+}

@@ -19,6 +19,11 @@ enum person {
     spouse,
 }
 
+enum hsa_coverage {
+    self_only,
+    family,
+}
+
 required record taxpayer {
     required status                : filing_status;
     required dob                   : date;
@@ -63,15 +68,64 @@ optional record prior_year {
 }
 
 document w2 {
-    required employer          : string;
-    optional owner             : person default taxpayer;
-    required wages             : money;
-    required fed_withheld      : money;
-    optional ss_wages          : money default $0.00;
-    optional ss_withheld       : money default $0.00;
-    optional medicare_wages    : money default $0.00;
-    optional medicare_withheld : money default $0.00;
-    optional nc_withheld       : money default $0.00;
+    required employer            : string;
+    optional owner               : person default taxpayer;
+    required wages               : money;
+    required fed_withheld        : money;
+    optional ss_wages            : money default $0.00;
+    optional ss_withheld         : money default $0.00;
+    optional medicare_wages      : money default $0.00;
+    optional medicare_withheld   : money default $0.00;
+    optional hsa_employer_contrib : money default $0.00;
+    optional nc_withheld         : money default $0.00;
+}
+
+# Health Savings Account (Form 8889) for the taxpayer (self-only or family HDHP).
+optional record hsa {
+    required coverage                   : hsa_coverage;
+    optional months_eligible            : int default 12;
+    optional direct_contributions       : money default $0.00;
+    optional employer_contributions     : money default $0.00;
+    optional distributions              : money default $0.00;
+    optional rollover_distributions     : money default $0.00;
+    optional qualified_medical_expenses : money default $0.00;
+    optional penalty_exception          : bool default false;
+}
+
+# Itemized deductions (Federal Schedule A & NC D-400 Schedule A).
+# If state_local_income_tax is omitted, Federal Schedule A line 5a defaults to
+# current-year state withholding plus NC estimated payments; setting it
+# explicitly overrides that automatic total (no double-counting).
+optional record itemized {
+    optional medical_expenses         : money default $0.00;
+    optional state_local_income_tax   : money;
+    optional state_local_sales_tax    : money default $0.00;
+    optional real_estate_tax          : money default $0.00;
+    optional personal_property_tax    : money default $0.00;
+    optional other_taxes              : money default $0.00;
+    optional mortgage_interest_1098   : money default $0.00;
+    optional mortgage_interest_other  : money default $0.00;
+    optional mortgage_points_other    : money default $0.00;
+    optional charity_cash             : money default $0.00;
+    optional charity_noncash          : money default $0.00;
+    optional charity_carryover        : money default $0.00;
+    optional claim_of_right_repayment : money default $0.00;
+    optional elect_itemized_fed       : bool  default false;
+    optional elect_itemized_nc        : bool  default false;
+}
+
+# Dependents (Form 1040, Schedule 8812 CTC/ODC, NC Child Deduction).
+document dependent {
+    required first_name           : string;
+    required last_name            : string;
+    required ssn                  : string;
+    required relationship         : string;
+    required dob                  : date;
+    optional has_valid_ssn        : bool default true;
+    optional lived_with_over_half : bool default true;
+    optional lived_in_us          : bool default true;
+    optional full_time_student    : bool default false;
+    optional permanently_disabled : bool default false;
 }
 
 document f1099_int {

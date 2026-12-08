@@ -1,0 +1,26 @@
+# Official 2025 North Carolina Form D-400 Schedule A Web-Fill field mapping table.
+# Source PDF: https://www.ncdor.gov/2025-d-400-schedule-web-fill-version/open
+# Verified against PDF metadata: ModDate 2025-10-02, AES-256 (V=5, R=6, empty user password).
+# Line 4 is pre-filled with the statutory $20,000 cap on the official template.
+
+form_map "D-400 Schedule A" {
+    jurisdiction nc;
+    tax_year 2025;
+    template_sha256 "f8b7869a40f8f3ca717bf57ba830e708fa58a8ed1972ae6e11fdfd8b3cd9929f";
+    active_when rule nc_uses_itemized;
+
+    fact taxpayer.last_name => "y_d400_sch_a_wf_lname" format upper;
+    fact taxpayer.ssn       => "y_d400_sch_a_wf_ssn";
+
+    line "1"  => "y_d400_sch_a_wf_li1"  format whole_dollars_plain omit_zero;
+    line "2"  => "y_d400_sch_a_wf_li2"  format whole_dollars_plain omit_zero;
+    line "3"  => "y_d400_sch_a_wf_li3"  format whole_dollars_plain omit_zero;
+    line "5"  => "y_d400_sch_a_wf_li5"  format whole_dollars_plain omit_zero;
+    line "6"  => "y_d400_sch_a_wf_li6"  format whole_dollars_plain omit_zero;
+    line "7a" => "y_d400_sch_a_wf_li7a" format whole_dollars_plain omit_zero;
+    line "7b" => "y_d400_sch_a_wf_li7b" format whole_dollars_plain omit_zero;
+    line "7c" => "y_d400_sch_a_wf_li7c" format whole_dollars_plain omit_zero;
+    line "7d" => "y_d400_sch_a_wf_li7d" format whole_dollars_plain omit_zero;
+    line "8"  => "y_d400_sch_a_wf_li8"  format whole_dollars_plain omit_zero;
+    line "10" => "y_d400_sch_a_wf_li10" format whole_dollars_plain;
+}

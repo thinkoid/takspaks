@@ -1,0 +1,46 @@
+# Synthetic 2025 MFJ fixture itemizing on both Federal Schedule A and NC
+# D-400 Schedule A, exercising medical 7.5% floor, auto state-tax SALT pickup,
+# NC $20,000 mortgage+property cap, and NC exclusion of state income tax.
+#
+#   - AGI = $210,000; 7.5% medical floor = $15,750; medical $18,000 -> $2,250
+#   - Federal SALT: $8,500 (auto nc_withheld) + $8,000 real estate + $500 pers
+#     prop = $17,000 <= $40,000 cap -> $17,000
+#   - Federal Schedule A line 17 = $2,250 + $17,000 + $16,000 + $9,000 = $44,250
+#   - NC Schedule A: min($16,000 + $8,000, $20,000) + $9,000 + $2,250 = $31,250
+
+tax_year 2025;
+
+record taxpayer {
+    status     = mfj;
+    dob        = 1980-04-18;
+    first_name = "Jordan";
+    last_name  = "Patel";
+    ssn        = "000-00-7101";
+    address    = "312 Willow Brook Rd";
+    city       = "Apex";
+    state      = "NC";
+    zip        = "27502";
+    nc_county  = "WAKE";
+}
+
+record spouse {
+    dob        = 1982-10-05;
+    first_name = "Priya";
+    last_name  = "Patel";
+    ssn        = "000-00-7102";
+}
+
+record itemized {
+    medical_expenses       = $18_000.00;
+    real_estate_tax        = $8_000.00;
+    personal_property_tax  = $500.00;
+    mortgage_interest_1098 = $16_000.00;
+    charity_cash           = $9_000.00;
+}
+
+document w2 {
+    employer     = "Piedmont Systems Inc";
+    wages        = $210_000.00;
+    fed_withheld = $28_000.00;
+    nc_withheld  = $8_500.00;
+}

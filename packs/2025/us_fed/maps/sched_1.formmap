@@ -13,10 +13,13 @@ form_map "Schedule 1" {
     # Part I — Additional Income (-> Form 1040, line 8)
     line "1"  => "topmostSubform[0].Page1[0].f1_04[0]" format whole_dollars omit_zero;
     line "7"  => "topmostSubform[0].Page1[0].f1_12[0]" format whole_dollars omit_zero;
+    line "8f" => "topmostSubform[0].Page1[0].f1_18[0]" format whole_dollars omit_zero;
+    line "9"  => "topmostSubform[0].Page1[0].f1_37[0]" format whole_dollars omit_zero;
     line "10" => "topmostSubform[0].Page1[0].f1_38[0]" format whole_dollars omit_zero;
 
     # Part II — Adjustments to Income (-> Form 1040, line 10)
     line "11" => "topmostSubform[0].Page2[0].f2_01[0]" format whole_dollars omit_zero;
+    line "13" => "topmostSubform[0].Page2[0].f2_03[0]" format whole_dollars omit_zero;
     line "18" => "topmostSubform[0].Page2[0].f2_08[0]" format whole_dollars omit_zero;
     line "21" => "topmostSubform[0].Page2[0].f2_13[0]" format whole_dollars omit_zero;
     line "26" => "topmostSubform[0].Page2[0].f2_30[0]" format whole_dollars omit_zero;
