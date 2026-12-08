@@ -100,8 +100,8 @@ NC_RULES="${REPO_ROOT}/packs/2025/us_nc/rules/us_nc_2025.rules"
 if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
         --rules "${FED_RULES}" --rules "${NC_RULES}" \
         --validate-map "${REPO_ROOT}/packs/2025" > "${WORK}/val_maps.txt" 2>&1; then
-    if grep -q "Validated 15 form maps: OK" "${WORK}/val_maps.txt"; then
-        pass "static formmap validation (15 form maps)"
+    if grep -q "Validated 18 form maps: OK" "${WORK}/val_maps.txt"; then
+        pass "static formmap validation (18 form maps)"
     else
         cat "${WORK}/val_maps.txt" >&2
         fail "unexpected --validate-map summary"
@@ -190,6 +190,8 @@ check_golden "itemized_fed_nc_2025" "${REPO_ROOT}/tests/fixtures/itemized_fed_nc
 check_golden "salt_phaseout_high_income_2025" "${REPO_ROOT}/tests/fixtures/salt_phaseout_high_income_2025.facts"
 check_golden "dependents_ctc_nc_child_2025" "${REPO_ROOT}/tests/fixtures/dependents_ctc_nc_child_2025.facts"
 check_golden "dependents_actc_refundable_2025" "${REPO_ROOT}/tests/fixtures/dependents_actc_refundable_2025.facts"
+check_golden "se_consult_qbi_2025" "${REPO_ROOT}/tests/fixtures/se_consult_qbi_2025.facts"
+check_golden "w2_plus_se_ss_cap_2025" "${REPO_ROOT}/tests/fixtures/w2_plus_se_ss_cap_2025.facts"
 
 ###### 4. Fail-fast boundary checks (Direct FTC & single-employer SS overwithholding)
 
@@ -226,6 +228,17 @@ elif grep -q "Form 5329" "${WORK}/hsa_over.err"; then
 else
     cat "${WORK}/hsa_over.err" >&2
     fail "hsa_excess_over_2025 failed without Form 5329 diagnostic"
+fi
+
+if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+        --facts "${REPO_ROOT}/tests/fixtures/qbi_over_threshold_2025.facts" \
+        --rules "${FED_RULES}" > "${WORK}/qbi_over.out" 2>"${WORK}/qbi_over.err"; then
+    fail "qbi_over_threshold_2025 should have failed fast"
+elif grep -q "Form 8995-A" "${WORK}/qbi_over.err"; then
+    pass "fail-fast: qbi_over_threshold_2025"
+else
+    cat "${WORK}/qbi_over.err" >&2
+    fail "qbi_over_threshold_2025 failed without Form 8995-A diagnostic"
 fi
 
 ###### 5. tools/fetch-templates.sh --check offline verification
@@ -481,6 +494,46 @@ if [ -n "${TEMPLATES_DIR}" ] && [ -d "${TEMPLATES_DIR}" ]; then
     else
         cat "${WORK}/dep_fill.err" >&2
         fail "live PDF packet fill failed for dependents_actc_refundable_2025"
+    fi
+
+    SE_OUT="${WORK}/packet_se_2025"
+    mkdir -p "${SE_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/se_consult_qbi_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${SE_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/se_fill.err"; then
+        SE_COUNT=$(find "${SE_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${SE_COUNT}" -eq 7 ]; then
+            pass "live PDF packet fill (se_consult_qbi_2025 -> 7 PDFs)"
+        else
+            fail "expected 7 filled PDFs for se_consult_qbi_2025, got ${SE_COUNT}"
+        fi
+    else
+        cat "${WORK}/se_fill.err" >&2
+        fail "live PDF packet fill failed for se_consult_qbi_2025"
+    fi
+
+    W2SE_OUT="${WORK}/packet_w2se_2025"
+    mkdir -p "${W2SE_OUT}"
+    if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+            --facts "${REPO_ROOT}/tests/fixtures/w2_plus_se_ss_cap_2025.facts" \
+            --rules "${FED_RULES}" --rules "${NC_RULES}" \
+            --maps-dir "${REPO_ROOT}/packs/2025" \
+            --templates-dir "${TEMPLATES_DIR}" \
+            --out-dir "${W2SE_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/w2se_fill.err"; then
+        W2SE_COUNT=$(find "${W2SE_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${W2SE_COUNT}" -eq 10 ]; then
+            pass "live PDF packet fill (w2_plus_se_ss_cap_2025 -> 10 PDFs)"
+        else
+            fail "expected 10 filled PDFs for w2_plus_se_ss_cap_2025, got ${W2SE_COUNT}"
+        fi
+    else
+        cat "${WORK}/w2se_fill.err" >&2
+        fail "live PDF packet fill failed for w2_plus_se_ss_cap_2025"
     fi
 
     # Verify native taks CLI --verify-pack and direct --pack evaluation + 9-PDF fill (reverse order!).

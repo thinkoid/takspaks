@@ -1,0 +1,34 @@
+# Synthetic 2025 fail-fast fixture: Single taxpayer with QBI whose taxable income
+# before QBI exceeds the $197,300 Form 8995 simplified threshold -> must fail fast
+# with a Form 8995-A diagnostic.
+
+tax_year 2025;
+
+record taxpayer {
+    status     = single;
+    dob        = 1985-03-04;
+    first_name = "Alex";
+    last_name  = "Rivera";
+    ssn        = "000-00-6301";
+    address    = "1900 Summit Ave";
+    city       = "Raleigh";
+    state      = "NC";
+    zip        = "27601";
+    nc_county  = "WAKE";
+}
+
+document w2 {
+    employer          = "Synthetic Cloud Systems";
+    wages             = $220_000.00;
+    fed_withheld      = $48_000.00;
+    ss_wages          = $176_100.00;
+    ss_withheld       = $10_918.20;
+    medicare_wages    = $220_000.00;
+    medicare_withheld = $3_370.00;
+    nc_withheld       = $9_000.00;
+}
+
+document f1099_nec {
+    payer       = "Highland Advisory Group";
+    nonemp_comp = $20_000.00;
+}

@@ -65,6 +65,8 @@ optional record prior_year {
     optional short_term_cap_loss_carryover : money default $0.00;
     optional long_term_cap_loss_carryover  : money default $0.00;
     optional taxable_state_tax_refund      : money default $0.00;
+    optional qbi_loss_carryforward         : money default $0.00;
+    optional reit_ptp_loss_carryforward    : money default $0.00;
 }
 
 document w2 {
@@ -140,13 +142,53 @@ document f1099_int {
 }
 
 document f1099_div {
-    required payer               : string;
-    required ordinary_dividends  : money;
-    optional qualified_dividends : money default $0.00;
-    optional cap_gain_dist       : money default $0.00;
-    optional foreign_tax_paid    : money default $0.00;
-    optional fed_withheld        : money default $0.00;
-    optional nc_withheld         : money default $0.00;
+    required payer                  : string;
+    required ordinary_dividends     : money;
+    optional qualified_dividends    : money default $0.00;
+    optional cap_gain_dist          : money default $0.00;
+    optional section_199a_dividends : money default $0.00;
+    optional foreign_tax_paid       : money default $0.00;
+    optional fed_withheld           : money default $0.00;
+    optional nc_withheld            : money default $0.00;
+}
+
+document f1099_nec {
+    required payer        : string;
+    required nonemp_comp  : money;
+    optional fed_withheld : money default $0.00;
+    optional nc_withheld  : money default $0.00;
+}
+
+# Sole proprietorship business activity (Schedule C, Schedule SE, Form 8995).
+optional record business {
+    optional name                  : string;
+    optional profession            : string;
+    optional business_code         : string;
+    optional ein                   : string;
+    optional gross_receipts        : money default $0.00;
+    optional returns_allowances    : money default $0.00;
+    optional cost_of_goods_sold    : money default $0.00;
+    optional other_income          : money default $0.00;
+    optional advertising           : money default $0.00;
+    optional car_truck             : money default $0.00;
+    optional commissions_fees      : money default $0.00;
+    optional contract_labor        : money default $0.00;
+    optional depreciation          : money default $0.00;
+    optional insurance             : money default $0.00;
+    optional interest_other        : money default $0.00;
+    optional legal_professional    : money default $0.00;
+    optional office_expense        : money default $0.00;
+    optional rent_other            : money default $0.00;
+    optional repairs_maintenance   : money default $0.00;
+    optional supplies              : money default $0.00;
+    optional taxes_licenses        : money default $0.00;
+    optional travel                : money default $0.00;
+    optional meals_deductible      : money default $0.00;
+    optional utilities             : money default $0.00;
+    optional wages_paid            : money default $0.00;
+    optional other_expenses        : money default $0.00;
+    optional home_office_deduction : money default $0.00;
+    optional is_qbi_qualified      : bool  default true;
 }
 
 document f1099_b {

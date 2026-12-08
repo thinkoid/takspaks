@@ -64,6 +64,7 @@ form_map "1040" {
     check rule spouse_is_blind         => "topmostSubform[0].Page2[0].c2_8[0]" on "/1";
 
     line "12e" => "topmostSubform[0].Page2[0].f2_02[0]" format whole_dollars;
+    line "13a" => "topmostSubform[0].Page2[0].f2_03[0]" format whole_dollars omit_zero;
     line "14"  => "topmostSubform[0].Page2[0].f2_05[0]" format whole_dollars;
     line "15"  => "topmostSubform[0].Page2[0].f2_06[0]" format whole_dollars;
     line "16"  => "topmostSubform[0].Page2[0].f2_08[0]" format whole_dollars;

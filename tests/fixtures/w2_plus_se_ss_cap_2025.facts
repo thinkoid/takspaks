@@ -1,0 +1,82 @@
+# Synthetic 2025 MFJ fixture exercising cross-schedule SE + QBI interactions:
+#   - Taxpayer W-2 Box 3 ($165,000) + Spouse W-2 Box 3 ($60,000) -> Schedule SE line 8a
+#     uses ONLY taxpayer's $165,000, leaving $11,100 OASDI wage base ($176,100 - $165,000)
+#   - Schedule C net profit $50,000 -> Schedule SE net earnings $46,175 -> OASDI $1,376
+#     (capped at $11,100) + Medicare $1,339 = $2,715 SE tax, $1,358 deductible half
+#   - Form 8959 Part II: combined W-2 Medicare wages ($225,000) leave $25,000 of the
+#     $250,000 MFJ threshold; excess SE ($46,175 - $25,000 = $21,175) x 0.9% = $191
+#   - Form 8995: sole-prop QBI ($50,000 - $1,358 = $48,642) minus prior-year QBI loss
+#     carryforward ($2,000) -> 20% = $9,328 + 1099-DIV Box 5 section 199A dividends ($4,000
+#     x 20% = $800) = $10,128 QBI deduction (line 12 subtracts $8,000 qualified dividends)
+
+tax_year 2025;
+
+record taxpayer {
+    status     = mfj;
+    dob        = 1982-08-19;
+    first_name = "Morgan";
+    last_name  = "Chen";
+    ssn        = "000-00-6201";
+    address    = "88 Maple Ridge Rd";
+    city       = "Chapel Hill";
+    state      = "NC";
+    zip        = "27514";
+    nc_county  = "ORANG";
+}
+
+record spouse {
+    dob        = 1984-01-27;
+    first_name = "Taylor";
+    last_name  = "Chen";
+    ssn        = "000-00-6202";
+}
+
+record prior_year {
+    qbi_loss_carryforward = $2_000.00;
+}
+
+record business {
+    name               = "Triangle Technical Writing";
+    profession         = "Technical Consulting";
+    business_code      = "541611";
+    ein                = "00-0006201";
+    office_expense     = $4_000.00;
+    legal_professional = $2_500.00;
+    other_expenses     = $3_500.00;
+}
+
+document w2 {
+    owner             = taxpayer;
+    employer          = "Synthetic Semiconductor Corp";
+    wages             = $165_000.00;
+    fed_withheld      = $32_000.00;
+    ss_wages          = $165_000.00;
+    ss_withheld       = $10_230.00;
+    medicare_wages    = $165_000.00;
+    medicare_withheld = $2_392.50;
+    nc_withheld       = $7_000.00;
+}
+
+document w2 {
+    owner             = spouse;
+    employer          = "Carolina BioLabs";
+    wages             = $60_000.00;
+    fed_withheld      = $9_000.00;
+    ss_wages          = $60_000.00;
+    ss_withheld       = $3_720.00;
+    medicare_wages    = $60_000.00;
+    medicare_withheld = $870.00;
+    nc_withheld       = $2_500.00;
+}
+
+document f1099_nec {
+    payer       = "Appalachian Press LLC";
+    nonemp_comp = $60_000.00;
+}
+
+document f1099_div {
+    payer                  = "Synthetic Vanguard Index";
+    ordinary_dividends     = $12_000.00;
+    qualified_dividends    = $8_000.00;
+    section_199a_dividends = $4_000.00;
+}

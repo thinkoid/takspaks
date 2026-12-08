@@ -1,0 +1,27 @@
+# Official 2025 IRS Schedule SE (Form 1040) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f1040sse--2025.pdf
+# Verified against PDF metadata: Title "2025 Schedule SE (Form 1040)", Created 2025-11-06 (Cat. No. 11358Z).
+# Line 7 ($176,100) is pre-printed on the official PDF and left untouched.
+
+form_map "Schedule SE" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "05bc2b3e1dfca65d8c6fc6d652af4fa3736e953c6575d6e9f82590484677d347";
+    active_when rule schedule_se_required;
+
+    fact taxpayer.ssn => "topmostSubform[0].Page1[0].f1_2[0]";
+
+    # Part I — Self-Employment Tax
+    line "2"  => "topmostSubform[0].Page1[0].f1_5[0]"  format whole_dollars;
+    line "3"  => "topmostSubform[0].Page1[0].f1_6[0]"  format whole_dollars;
+    line "4a" => "topmostSubform[0].Page1[0].f1_7[0]"  format whole_dollars;
+    line "4c" => "topmostSubform[0].Page1[0].f1_9[0]"  format whole_dollars;
+    line "6"  => "topmostSubform[0].Page1[0].f1_12[0]" format whole_dollars;
+    line "8a" => "topmostSubform[0].Page1[0].Line8a_ReadOrder[0].f1_14[0]" format whole_dollars omit_zero;
+    line "8d" => "topmostSubform[0].Page1[0].f1_17[0]" format whole_dollars omit_zero;
+    line "9"  => "topmostSubform[0].Page1[0].f1_18[0]" format whole_dollars;
+    line "10" => "topmostSubform[0].Page1[0].f1_19[0]" format whole_dollars;
+    line "11" => "topmostSubform[0].Page1[0].f1_20[0]" format whole_dollars;
+    line "12" => "topmostSubform[0].Page1[0].f1_21[0]" format whole_dollars;
+    line "13" => "topmostSubform[0].Page1[0].f1_22[0]" format whole_dollars;
+}

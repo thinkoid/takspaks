@@ -39,6 +39,7 @@ form_map "Schedule 8812" {
     check rule actc_line20_no  => "topmostSubform[0].Page2[0].c2_2[0]" on "/1";
     check rule actc_line20_yes => "topmostSubform[0].Page2[0].c2_2[1]" on "/2";
     line "21"  => "topmostSubform[0].Page2[0].f2_10[0]" format whole_dollars omit_zero;
+    line "22"  => "topmostSubform[0].Page2[0].f2_11[0]" format whole_dollars omit_zero;
     line "23"  => "topmostSubform[0].Page2[0].f2_12[0]" format whole_dollars omit_zero;
     line "24"  => "topmostSubform[0].Page2[0].f2_13[0]" format whole_dollars omit_zero;
     line "25"  => "topmostSubform[0].Page2[0].f2_14[0]" format whole_dollars omit_zero;

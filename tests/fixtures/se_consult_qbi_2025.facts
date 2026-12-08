@@ -1,0 +1,72 @@
+# Synthetic 2025 fixture exercising Schedule C, Schedule SE, and Form 8995 (QBI):
+#   - Single NC sole proprietor with two 1099-NEC forms ($120,000) + $5,000 other receipts
+#   - Itemized Schedule C expenses ($18,000, incl. line 27b other_expenses) + $2,000 home office
+#     -> Schedule C line 31 net profit = $105,000 -> Schedule 1 line 3
+#   - Schedule SE: 92.35% ($96,968), 12.4% OASDI ($12,024) + 2.9% Medicare ($2,812)
+#     -> SE tax $14,836 (Schedule 2 line 4), 50% deduction $7,418 (Schedule 1 line 15)
+#   - Form 8995: QBI = $105,000 - $7,418 = $97,582 (20% = $19,516), capped by 20% of
+#     taxable income before QBI ($81,832 x 20% = $16,366) -> Form 1040 line 13a
+#   - NC D-400 starts from Federal AGI ($97,582), automatically excluding QBI deduction
+
+tax_year 2025;
+
+record taxpayer {
+    status     = single;
+    dob        = 1986-04-12;
+    first_name = "Jordan";
+    last_name  = "Patel";
+    ssn        = "000-00-6101";
+    address    = "412 Cedarbrook Way";
+    city       = "Cary";
+    state      = "NC";
+    zip        = "27513";
+    nc_county  = "WAKE";
+}
+
+record business {
+    name                  = "Cedarbrook Systems Advisory";
+    profession            = "Software Consulting";
+    business_code         = "541511";
+    ein                   = "00-0006101";
+    gross_receipts        = $5_000.00;
+    advertising           = $1_200.00;
+    insurance             = $1_800.00;
+    legal_professional    = $2_500.00;
+    office_expense        = $3_500.00;
+    supplies              = $1_500.00;
+    travel                = $2_000.00;
+    meals_deductible      = $500.00;
+    utilities             = $1_000.00;
+    other_expenses        = $4_000.00;
+    home_office_deduction = $2_000.00;
+}
+
+document f1099_nec {
+    payer        = "Blue Ridge Analytics LLC";
+    nonemp_comp  = $85_000.00;
+    fed_withheld = $2_000.00;
+    nc_withheld  = $500.00;
+}
+
+document f1099_nec {
+    payer       = "Piedmont Robotics Inc";
+    nonemp_comp = $35_000.00;
+}
+
+document estimated_payment {
+    authority = federal;
+    paid_on   = 2025-04-15;
+    amount    = $9_000.00;
+}
+
+document estimated_payment {
+    authority = federal;
+    paid_on   = 2025-09-15;
+    amount    = $9_000.00;
+}
+
+document estimated_payment {
+    authority = nc;
+    paid_on   = 2025-04-15;
+    amount    = $3_200.00;
+}

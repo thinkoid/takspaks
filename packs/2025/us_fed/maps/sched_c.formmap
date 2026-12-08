@@ -1,0 +1,56 @@
+# Official 2025 IRS Schedule C (Form 1040) field mapping table.
+# Source PDF: https://www.irs.gov/pub/irs-prior/f1040sc--2025.pdf
+# Verified against PDF metadata: Title "2025 Schedule C (Form 1040)", Created 2026-01-06 (Cat. No. 11334P).
+# Note: On the 2025 PDF, line 27a is f1_40[0] (y=252) and line 27b is f1_39[0] (y=240).
+
+form_map "Schedule C" {
+    jurisdiction federal;
+    tax_year 2025;
+    template_sha256 "ddf401dbe060467d39f90ad2abf645df1de31512821a150dc68a3882bbf19716";
+    active_when rule schedule_c_required;
+
+    # Header (Page 1)
+    fact taxpayer.ssn           => "topmostSubform[0].Page1[0].f1_2[0]";
+    fact business.profession    => "topmostSubform[0].Page1[0].f1_3[0]";
+    fact business.business_code => "topmostSubform[0].Page1[0].BComb[0].f1_4[0]" format digits_only;
+    fact business.name          => "topmostSubform[0].Page1[0].f1_5[0]";
+    fact business.ein           => "topmostSubform[0].Page1[0].DComb[0].f1_6[0]" format digits_only;
+
+    # Part I — Income
+    line "1"   => "topmostSubform[0].Page1[0].f1_10[0]" format whole_dollars omit_zero;
+    line "2"   => "topmostSubform[0].Page1[0].f1_11[0]" format whole_dollars omit_zero;
+    line "3"   => "topmostSubform[0].Page1[0].f1_12[0]" format whole_dollars_parens omit_zero;
+    line "4"   => "topmostSubform[0].Page1[0].f1_13[0]" format whole_dollars omit_zero;
+    line "5"   => "topmostSubform[0].Page1[0].f1_14[0]" format whole_dollars_parens omit_zero;
+    line "6"   => "topmostSubform[0].Page1[0].f1_15[0]" format whole_dollars omit_zero;
+    line "7"   => "topmostSubform[0].Page1[0].f1_16[0]" format whole_dollars_parens;
+
+    # Part II — Expenses (left column, lines 8-17)
+    line "8"   => "topmostSubform[0].Page1[0].Lines8-17[0].f1_17[0]" format whole_dollars omit_zero;
+    line "9"   => "topmostSubform[0].Page1[0].Lines8-17[0].f1_18[0]" format whole_dollars omit_zero;
+    line "10"  => "topmostSubform[0].Page1[0].Lines8-17[0].f1_19[0]" format whole_dollars omit_zero;
+    line "11"  => "topmostSubform[0].Page1[0].Lines8-17[0].f1_20[0]" format whole_dollars omit_zero;
+    line "13"  => "topmostSubform[0].Page1[0].Lines8-17[0].f1_22[0]" format whole_dollars omit_zero;
+    line "15"  => "topmostSubform[0].Page1[0].Lines8-17[0].f1_24[0]" format whole_dollars omit_zero;
+    line "16b" => "topmostSubform[0].Page1[0].Lines8-17[0].f1_26[0]" format whole_dollars omit_zero;
+    line "17"  => "topmostSubform[0].Page1[0].Lines8-17[0].f1_27[0]" format whole_dollars omit_zero;
+
+    # Part II — Expenses (right column, lines 18-27b)
+    line "18"  => "topmostSubform[0].Page1[0].Lines18-27[0].f1_28[0]" format whole_dollars omit_zero;
+    line "20b" => "topmostSubform[0].Page1[0].Lines18-27[0].f1_31[0]" format whole_dollars omit_zero;
+    line "21"  => "topmostSubform[0].Page1[0].Lines18-27[0].f1_32[0]" format whole_dollars omit_zero;
+    line "22"  => "topmostSubform[0].Page1[0].Lines18-27[0].f1_33[0]" format whole_dollars omit_zero;
+    line "23"  => "topmostSubform[0].Page1[0].Lines18-27[0].f1_34[0]" format whole_dollars omit_zero;
+    line "24a" => "topmostSubform[0].Page1[0].Lines18-27[0].f1_35[0]" format whole_dollars omit_zero;
+    line "24b" => "topmostSubform[0].Page1[0].Lines18-27[0].f1_36[0]" format whole_dollars omit_zero;
+    line "25"  => "topmostSubform[0].Page1[0].Lines18-27[0].f1_37[0]" format whole_dollars omit_zero;
+    line "26"  => "topmostSubform[0].Page1[0].Lines18-27[0].f1_38[0]" format whole_dollars omit_zero;
+    line "27b" => "topmostSubform[0].Page1[0].Lines18-27[0].f1_39[0]" format whole_dollars omit_zero;
+
+    # Totals & Net Profit or (Loss)
+    line "28"  => "topmostSubform[0].Page1[0].f1_41[0]" format whole_dollars;
+    line "29"  => "topmostSubform[0].Page1[0].f1_42[0]" format whole_dollars_parens;
+    line "30"  => "topmostSubform[0].Page1[0].f1_45[0]" format whole_dollars omit_zero;
+    line "31"  => "topmostSubform[0].Page1[0].f1_46[0]" format whole_dollars_parens;
+    check rule sched_c_loss_at_risk => "topmostSubform[0].Page1[0].c1_7[0]" on "/1";
+}
