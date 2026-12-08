@@ -349,6 +349,31 @@ if [ -n "${TEMPLATES_DIR}" ] && [ -d "${TEMPLATES_DIR}" ]; then
         cat "${WORK}/fill.err" >&2
         fail "live PDF packet fill failed"
     fi
+
+    # Verify native taks CLI --verify-pack and direct --pack evaluation + 9-PDF fill (reverse order!).
+    PACK_PDF_OUT="${WORK}/pack_packet_2025"
+    mkdir -p "${PACK_PDF_OUT}"
+    if "${TAKS_BIN}" --verify-pack "${LIVE_DIST}/us_fed-2025-r1.takspak" \
+            --pack-pubkey "${WORK}/ephem.pub" >/dev/null 2>&1 && \
+       "${TAKS_BIN}" --verify-pack "${LIVE_DIST}/us_nc-2025-r1.takspak" \
+            --pack-pubkey "${WORK}/ephem.pub" >/dev/null 2>&1 && \
+       "${TAKS_BIN}" \
+            --pack "${LIVE_DIST}/us_nc-2025-r1.takspak" \
+            --pack "${LIVE_DIST}/us_fed-2025-r1.takspak" \
+            --pack-pubkey "${WORK}/ephem.pub" \
+            --facts "${REPO_ROOT}/tests/fixtures/brokerage_investor_2025.facts" \
+            --out-dir "${PACK_PDF_OUT}" \
+            --flatten >/dev/null 2>"${WORK}/pack_fill.err"; then
+        PACK_FILLED=$(find "${PACK_PDF_OUT}" -maxdepth 1 -name '*.pdf' | wc -l | awk '{print $1}')
+        if [ "${PACK_FILLED}" -eq 9 ]; then
+            pass "taks CLI --pack end-to-end (reverse order -> Ed25519 + 9 PDFs)"
+        else
+            fail "taks CLI --pack expected 9 filled PDFs, got ${PACK_FILLED}"
+        fi
+    else
+        cat "${WORK}/pack_fill.err" >&2
+        fail "taks CLI --pack end-to-end failed"
+    fi
 fi
 
 printf 'Summary: %d passed, %d failed\n' "${PASS}" "${FAIL}"
