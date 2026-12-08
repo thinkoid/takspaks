@@ -1,0 +1,11 @@
+# takspak metadata (tab-separated key/value)
+format	1
+id	us_nc-2026
+jurisdiction	nc
+tax_year	2026
+revision	1
+engine_min	0.1.0
+requires	us_fed-2026
+schema	schemas/us_individual.schema
+provides_schema	no
+rules	rules/us_nc_2026.rules

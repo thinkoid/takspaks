@@ -1,4 +1,4 @@
-# takspaks — Supported Scope Matrix (2025)
+# takspaks — Supported Scope Matrix (2025 & 2026)
 
 `takspaks` targets an honest, explicit beachhead. Regimes outside the supported
 table below are not silently approximated: if a return requires an unsupported
@@ -34,7 +34,18 @@ and reconciled fixtures first.
 | `us_nc-2025` | **North Carolina D-400 Schedule PN** | Supported | Part-year resident and nonresident income allocation (Parts A, B, and C: Column A total vs. Column B NC-source income & NC adjustments -> line 24 taxable percentage -> D-400 line 13); pinned 2025 Web-Fill PDF map (AES-256) |
 | `us_nc-2025` | **North Carolina Form D-400TC** | Supported | Part 1 Credit for Income Tax Paid to Another State or Country (lines 1–7b) and Part 3 total credits (lines 16–20 -> D-400 line 16); pinned 2025 Web-Fill PDF map (AES-256) |
 
-## 2. Not Yet Supported
+## 2. Tax Year 2026 Coverage (Immutable Snapshot)
+
+`schemas/2026/us_individual.schema`, `packs/2026/us_fed`, and `packs/2026/us_nc`
+carry the full immutable 2026 statutory rule set (keeping `2025` files untouched):
+
+| Pack | Area | Status | Notes |
+|---|---|---|---|
+| `us_fed-2026` | **Federal Form 1040 & all Tier 1–3 schedules (rules)** | Supported (rules) | Rev. Proc. 2025-32 ordinary & LTCG brackets, standard deduction (`$16,100` / `$32,200` MFJ / `$24,150` HOH, `$2,050`/`$1,650` 65+/blind), educator cap (`$350`), MFJ student loan phaseout (`$175k`–`$205k`), QBI simplified thresholds (`$201,750` / `$201,775` MFS / `$403,500` MFJ); Rev. Proc. 2025-19 HSA limits (`$4,400` / `$8,750`); Notice 2025-67 IRA limits (`$7,500` / `$8,600` age 50+) & phaseouts (`$81k`–`$91k`, `$129k`–`$149k`, `$242k`–`$252k`); SSA OASDI base (`$184,500`, max `$11,439.00`); P.L. 119-21 2026 rules: `$40,400`/`$505,000` SALT cap, Form 1040 line `12f` non-itemizer cash charity deduction (`$1,000` / `$2,000` MFJ), Schedule A `0.5%` AGI charitable floor (lines 11–15), IRC §68 `2/37` itemized deduction limitation above the 37% bracket (line 18, restored under IRC §56(b)(1)(F) for AMT), swapped Form 1040 lines `13a` (Schedule 1-A) / `13b` (QBI), and reset AMT phaseout (`$500k`/`$1M` at `50%`, `$90,100`/`$140,200`/`$70,100` exemptions, `$244,500` 28% bracket, MFS AMTI fail-fast `>$640,200`) |
+| `us_nc-2026` | **North Carolina Form D-400 & Schedules A/S/PN/TC (rules)** | Supported (rules) | Scheduled **3.99%** flat individual rate (N.C.G.S. § 105-153.7, down from 4.25% in 2025); unchanged NC standard deduction (`$12,750` / `$25,500` / `$19,125`), Child Deduction table, and `$20,000` mortgage+property cap |
+| `us_fed-2026`, `us_nc-2026` | **Official 2026 blank PDF templates & `.formmap`s** | Pending publication | `templates.tsv` manifests are intentionally empty until IRS publishes final `irs-prior/*--2026.pdf` templates and NCDOR publishes 2026 Web-Fill PDFs (2025 templates are never substituted for 2026) |
+
+## 3. Not Yet Supported
 
 - **Form 8995-A** (QBI above `$197,300` / `$394,600` MFJ W-2 wage / UBIA / SSTB
   phase-in — fails fast today) and **Form 1116 QDCG rate-differential

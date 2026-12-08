@@ -1,0 +1,56 @@
+# Synthetic 2026 Single top-bracket earner exercising:
+#   - 2026 IRC 68 2/37 itemized deduction limitation above $640,600 (-$2,784)
+#   - 2026 0.5% AGI charity floor ($20,000 - $3,500 = $16,500)
+#   - 2026 SALT cap floor ($10,000)
+#   - 2026 multi-W-2 excess Social Security tax above $11,439.00 ($11,439)
+#   - IRC 56(b)(1)(F) restoration of IRC 68 reduction inside Form 6251 AMTI
+# Hand-reconciled:
+#   Fed AGI = $700,000; tentative itemized = $10,000 + $25,000 + $16,500 = $51,500
+#   IRC 68 reduction = round($51,500 * 2/37) = $2,784 -> Sched A line 18 = $48,716
+#   TI = $651,284 -> Regular tax = $196,932; Addl Medicare = $4,500; Total tax = $201,432
+#   Sched 3 line 11 excess SS = $11,439; Total payments = $215,939; Refund = $14,507
+#   NC itemized = $20,000 + $16,500 = $36,500; NC TI = $663,500; NC tax (3.99%) = $26,474
+
+tax_year 2026;
+
+record taxpayer {
+    status     = single;
+    dob        = 1980-09-20;
+    first_name = "Devon";
+    last_name  = "Shaw";
+    ssn        = "000-00-2603";
+    address    = "1200 Oakwood Ln";
+    city       = "Charlotte";
+    state      = "NC";
+    zip        = "28202";
+    nc_county  = "MECKLENBURG";
+}
+
+document w2 {
+    employer          = "Blue Ridge Capital LLC";
+    wages             = $400_000.00;
+    fed_withheld      = $115_000.00;
+    ss_wages          = $184_500.00;
+    ss_withheld       = $11_439.00;
+    medicare_wages    = $400_000.00;
+    medicare_withheld = $7_600.00;
+    nc_withheld       = $15_500.00;
+}
+
+document w2 {
+    employer          = "Piedmont Advisory Inc";
+    wages             = $300_000.00;
+    fed_withheld      = $85_000.00;
+    ss_wages          = $184_500.00;
+    ss_withheld       = $11_439.00;
+    medicare_wages    = $300_000.00;
+    medicare_withheld = $7_050.00;
+    nc_withheld       = $11_500.00;
+}
+
+record itemized {
+    state_local_income_tax = $27_000.00;
+    real_estate_tax        = $15_000.00;
+    mortgage_interest_1098 = $25_000.00;
+    charity_cash           = $20_000.00;
+}

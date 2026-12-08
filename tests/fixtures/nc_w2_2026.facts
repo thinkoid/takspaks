@@ -1,0 +1,43 @@
+# Synthetic 2026 Single NC W-2 + HSA ($4,400) + Educator ($350) + Form 1040
+# line 12f non-itemizer cash charity ($1,000 cap) + NC 3.99% flat rate.
+# Hand-reconciled:
+#   Fed AGI = $100,000 - $350 - $4,400 = $95,250
+#   Fed line 12e = $16,100; line 12f = $1,000; line 14 = $17,100; TI = $78,150
+#   Fed Tax Table midpoint $78,175 -> $11,911; overpayment = $2,089
+#   NC TI = $95,250 - $12,750 = $82,500; NC tax (3.99%) = $3,292; refund = $208
+
+tax_year 2026;
+
+record taxpayer {
+    status            = single;
+    dob               = 1990-06-15;
+    first_name        = "Jordan";
+    last_name         = "Ellis";
+    ssn               = "000-00-2601";
+    address           = "410 Pinecrest Ave";
+    city              = "Raleigh";
+    state             = "NC";
+    zip               = "27601";
+    nc_county         = "WAKE";
+    educator_expenses = $400.00;
+}
+
+document w2 {
+    employer       = "Piedmont Public Schools";
+    wages          = $100_000.00;
+    fed_withheld   = $14_000.00;
+    ss_wages       = $100_000.00;
+    ss_withheld    = $6_200.00;
+    medicare_wages = $100_000.00;
+    medicare_withheld = $1_450.00;
+    nc_withheld    = $3_500.00;
+}
+
+record hsa {
+    coverage             = self_only;
+    direct_contributions = $4_400.00;
+}
+
+record itemized {
+    charity_cash = $1_500.00;
+}

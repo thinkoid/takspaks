@@ -1,0 +1,9 @@
+# Official blank 2026 North Carolina PDF template manifest for takspaks.
+#
+# Pending final NCDOR 2026 Web-Fill PDF publication and AcroForm pinning.
+# Official agency PDFs are kept out of git and are never substituted with
+# prior-year templates; entries and maps/ will be added once the 2026 forms
+# are finalized and SHA-256-verified.
+#
+# Format (tab-separated):
+# jurisdiction	form_id	filename	sha256	url

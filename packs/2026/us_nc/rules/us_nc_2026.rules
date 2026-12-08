@@ -1,0 +1,433 @@
+# Self-contained 2026 North Carolina Form D-400 rule snapshot.
+# Statutory sources:
+#   - N.C.G.S. § 105-153.7 scheduled individual rate reduction for 2026: 3.99%
+#   - 2026 NC standard deduction: $12,750 (Single/MFS), $25,500 (MFJ/QSS),
+#     $19,125 (HOH); $0 for MFS if spouse itemizes. No 65+/blind add-on.
+#   - NC Child Deduction table ($3,000 down to $0 by Federal AGI) and $20,000
+#     combined home mortgage + real estate property tax cap unchanged for 2026.
+
+jurisdiction nc;
+tax_year 2026;
+schema "us_individual.schema";
+import federal;
+
+const nc_flat_rate : rational = 0.0399;
+const nc_mortgage_prop_cap : money = $20_000.00;
+const nc_medical_agi_floor_rate : rational = 0.075;
+
+table nc_base_std_deduction (filing_status -> money) {
+    single => $12_750.00;
+    mfj    => $25_500.00;
+    mfs    => $12_750.00;
+    hoh    => $19_125.00;
+    qss    => $25_500.00;
+}
+
+rule fed_agi : money cite "NC D-400, line 6" =
+    round_dollar(federal.agi);
+
+rule nc_additions : money cite "NC D-400 Schedule S, Part A / line 7" =
+    round_dollar(sum(f1099_int, non_nc_muni_interest));
+
+rule nc_adjusted_gross_plus : money cite "NC D-400, line 8" =
+    fed_agi + nc_additions;
+
+rule nc_sched_s_treasury : money cite "NC D-400 Schedule S, Part B, line 18" =
+    round_dollar(sum(f1099_int, us_treasury_interest));
+
+rule nc_sched_s_ss : money cite "NC D-400 Schedule S, Part B, line 19 (taxable SS benefits)" =
+    round_dollar(federal.taxable_ss_benefits);
+
+rule nc_sched_s_bailey : money cite "NC D-400 Schedule S, Part B, line 20 (Bailey Settlement)" =
+    round_dollar(sum(f1099_r where nc_bailey_exempt, taxable_amount));
+
+rule nc_sched_s_uniformed : money cite "NC D-400 Schedule S, Part B, line 21 (Uniformed Services)" =
+    round_dollar(sum(f1099_r where nc_uniformed_exempt and not nc_bailey_exempt, taxable_amount));
+
+rule nc_deductions : money cite "NC D-400 Schedule S, Part B / line 9" =
+    nc_sched_s_treasury
+    + nc_sched_s_ss
+    + nc_sched_s_bailey
+    + nc_sched_s_uniformed;
+
+rule nc_standard_deduction : money cite "NC D-400, line 11 (standard deduction)" =
+    if taxpayer.status == filing_status.mfs and taxpayer.mfs_spouse_itemizes then
+        $0.00
+    else
+        lookup(nc_base_std_deduction, taxpayer.status);
+
+# --- NC D-400 Schedule A (Itemized Deductions) ------------------------------
+
+rule nc_sched_a_mortgage : money cite "NC D-400 Schedule A, line 1" =
+    if has(itemized) then
+        round_dollar(
+            max($0.00, itemized.mortgage_interest_1098)
+            + max($0.00, itemized.mortgage_interest_other)
+            + max($0.00, itemized.mortgage_points_other)
+        )
+    else
+        $0.00;
+
+rule nc_sched_a_real_estate_tax : money cite "NC D-400 Schedule A, line 2" =
+    if has(itemized) then round_dollar(max($0.00, itemized.real_estate_tax)) else $0.00;
+
+rule nc_sched_a_line3 : money cite "NC D-400 Schedule A, line 3" =
+    nc_sched_a_mortgage + nc_sched_a_real_estate_tax;
+
+rule nc_sched_a_line5 : money cite "NC D-400 Schedule A, line 5 ($20,000 cap)" =
+    min(nc_sched_a_line3, nc_mortgage_prop_cap);
+
+rule nc_sched_a_charity : money cite "NC D-400 Schedule A, line 6" =
+    federal.sched_a_charity_total;
+
+rule nc_sched_a_medical_raw : money cite "NC D-400 Schedule A, line 7a" =
+    if has(itemized) then round_dollar(max($0.00, itemized.medical_expenses)) else $0.00;
+
+rule nc_sched_a_medical_floor : money cite "NC D-400 Schedule A, line 7c (7.5% of Federal AGI)" =
+    round_dollar(max($0.00, fed_agi) * nc_medical_agi_floor_rate);
+
+rule nc_sched_a_medical : money cite "NC D-400 Schedule A, line 7d" =
+    max($0.00, nc_sched_a_medical_raw - nc_sched_a_medical_floor);
+
+rule nc_sched_a_claim_of_right : money cite "NC D-400 Schedule A, line 8" =
+    if has(itemized) then round_dollar(max($0.00, itemized.claim_of_right_repayment)) else $0.00;
+
+rule nc_itemized_deduction : money cite "NC D-400 Schedule A, line 10" =
+    nc_sched_a_line5
+    + nc_sched_a_charity
+    + nc_sched_a_medical
+    + nc_sched_a_claim_of_right;
+
+rule nc_uses_itemized : bool cite "NC D-400, line 11 itemized deduction circle" =
+    has(itemized)
+    and (
+        nc_itemized_deduction > nc_standard_deduction
+        or (taxpayer.status == filing_status.mfs and taxpayer.mfs_spouse_itemizes and nc_itemized_deduction > $0.00)
+        or itemized.elect_itemized_nc
+    );
+
+rule nc_uses_std_deduction : bool cite "NC D-400, line 11 standard deduction circle" =
+    not nc_uses_itemized and nc_standard_deduction > $0.00;
+
+rule nc_deduction_line11 : money cite "NC D-400, line 11" =
+    if nc_uses_itemized then nc_itemized_deduction else nc_standard_deduction;
+
+# --- NC Child Deduction (D-400 lines 10a/10b, 2026 NCDOR table) -------------
+
+rule nc_child_deduction_per_child : money cite "NC D-400, Child Deduction Table (2026)" =
+    if taxpayer.status == filing_status.mfj or taxpayer.status == filing_status.qss then
+        if fed_agi <= $40_000.00 then $3_000.00
+        else if fed_agi <= $60_000.00 then $2_500.00
+        else if fed_agi <= $80_000.00 then $2_000.00
+        else if fed_agi <= $100_000.00 then $1_500.00
+        else if fed_agi <= $120_000.00 then $1_000.00
+        else if fed_agi <= $140_000.00 then $500.00
+        else $0.00
+    else if taxpayer.status == filing_status.hoh then
+        if fed_agi <= $30_000.00 then $3_000.00
+        else if fed_agi <= $45_000.00 then $2_500.00
+        else if fed_agi <= $60_000.00 then $2_000.00
+        else if fed_agi <= $75_000.00 then $1_500.00
+        else if fed_agi <= $90_000.00 then $1_000.00
+        else if fed_agi <= $105_000.00 then $500.00
+        else $0.00
+    else
+        if fed_agi <= $20_000.00 then $3_000.00
+        else if fed_agi <= $30_000.00 then $2_500.00
+        else if fed_agi <= $40_000.00 then $2_000.00
+        else if fed_agi <= $50_000.00 then $1_500.00
+        else if fed_agi <= $60_000.00 then $1_000.00
+        else if fed_agi <= $70_000.00 then $500.00
+        else $0.00;
+
+rule nc_child_count : int cite "NC D-400, line 10a" =
+    if federal.ctc_num_qualifying_children > 0
+       and (federal.ctc_odc_nonrefundable > $0.00 or federal.actc_credit > $0.00)
+       and nc_child_deduction_per_child > $0.00 then
+        federal.ctc_num_qualifying_children
+    else
+        0;
+
+rule nc_child_deduction : money cite "NC D-400, line 10b" =
+    nc_child_deduction_per_child * nc_child_count;
+
+rule nc_total_deductions : money cite "NC D-400, line 12a" =
+    nc_deductions + nc_child_deduction + nc_deduction_line11;
+
+rule nc_line12b_subtotal : money cite "NC D-400, line 12b" =
+    max($0.00, nc_adjusted_gross_plus - nc_total_deductions);
+
+# --- NC D-400 Schedule PN (Part-Year Resident & Nonresident Allocation) -----
+
+rule nc_pn_required : bool cite "NC D-400 Schedule PN filing requirement" =
+    has(nc_pn)
+    and (
+        not taxpayer.nc_full_year_resident
+        or nc_pn.taxpayer_status != nc_residency_kind.full_year
+        or (has(spouse) and (not spouse.nc_full_year_resident
+                             or nc_pn.spouse_status != nc_residency_kind.full_year))
+    );
+
+rule nc_pn_tp_full : bool cite "Schedule PN, Part A (Taxpayer full-year)" =
+    nc_pn_required and nc_pn.taxpayer_status == nc_residency_kind.full_year;
+
+rule nc_pn_tp_nonres : bool cite "Schedule PN, Part A (Taxpayer nonresident)" =
+    nc_pn_required and nc_pn.taxpayer_status == nc_residency_kind.nonresident;
+
+rule nc_pn_tp_part : bool cite "Schedule PN, Part A (Taxpayer part-year)" =
+    nc_pn_required and nc_pn.taxpayer_status == nc_residency_kind.part_year;
+
+rule nc_pn_sp_full : bool cite "Schedule PN, Part A (Spouse full-year)" =
+    nc_pn_required and taxpayer.status == filing_status.mfj and has(spouse)
+    and nc_pn.spouse_status == nc_residency_kind.full_year;
+
+rule nc_pn_sp_nonres : bool cite "Schedule PN, Part A (Spouse nonresident)" =
+    nc_pn_required and taxpayer.status == filing_status.mfj and has(spouse)
+    and nc_pn.spouse_status == nc_residency_kind.nonresident;
+
+rule nc_pn_sp_part : bool cite "Schedule PN, Part A (Spouse part-year)" =
+    nc_pn_required and taxpayer.status == filing_status.mfj and has(spouse)
+    and nc_pn.spouse_status == nc_residency_kind.part_year;
+
+# Column A (Total Income from all sources)
+rule pn_1a  : money cite "Schedule PN, line 1 Col A" = if nc_pn_required then round_dollar(federal.total_wages) else $0.00;
+rule pn_2a  : money cite "Schedule PN, line 2 Col A" = if nc_pn_required then round_dollar(federal.taxable_interest) else $0.00;
+rule pn_3a  : money cite "Schedule PN, line 3 Col A" = if nc_pn_required then round_dollar(federal.ordinary_dividends) else $0.00;
+rule pn_4a  : money cite "Schedule PN, line 4 Col A" = if nc_pn_required then round_dollar(federal.sched1_taxable_state_refund) else $0.00;
+rule pn_6a  : money cite "Schedule PN, line 6 Col A" = if nc_pn_required then round_dollar(federal.sched1_business_income) else $0.00;
+rule pn_7a  : money cite "Schedule PN, line 7 Col A" = if nc_pn_required then round_dollar(federal.capital_gain_or_loss) else $0.00;
+rule pn_9a  : money cite "Schedule PN, line 9 Col A" = if nc_pn_required then round_dollar(federal.ira_distributions_taxable) else $0.00;
+rule pn_10a : money cite "Schedule PN, line 10 Col A" = if nc_pn_required then round_dollar(federal.pension_distributions_taxable) else $0.00;
+rule pn_11a : money cite "Schedule PN, line 11 Col A" = if nc_pn_required then round_dollar(federal.sched1_rental_k1_income) else $0.00;
+rule pn_13a : money cite "Schedule PN, line 13 Col A" = if nc_pn_required then round_dollar(federal.sched1_unemployment_comp) else $0.00;
+rule pn_14a : money cite "Schedule PN, line 14 Col A" = if nc_pn_required then round_dollar(federal.taxable_ss_benefits) else $0.00;
+rule pn_15a : money cite "Schedule PN, line 15 Col A" = if nc_pn_required then round_dollar(federal.sched1_other_income) else $0.00;
+
+rule pn_16a : money cite "Schedule PN, line 16 Col A" =
+    pn_1a + pn_2a + pn_3a + pn_4a + pn_6a + pn_7a + pn_9a + pn_10a + pn_11a + pn_13a + pn_14a + pn_15a;
+
+# Column B (Amount of Column A attributable to NC)
+rule pn_1b  : money cite "Schedule PN, line 1 Col B" = if nc_pn_required then round_dollar(nc_pn.nc_wages) else $0.00;
+rule pn_2b  : money cite "Schedule PN, line 2 Col B" = if nc_pn_required then round_dollar(nc_pn.nc_interest) else $0.00;
+rule pn_3b  : money cite "Schedule PN, line 3 Col B" = if nc_pn_required then round_dollar(nc_pn.nc_dividends) else $0.00;
+rule pn_4b  : money cite "Schedule PN, line 4 Col B" = if nc_pn_required then round_dollar(nc_pn.nc_state_refund) else $0.00;
+rule pn_6b  : money cite "Schedule PN, line 6 Col B" = if nc_pn_required then round_dollar(nc_pn.nc_business_income) else $0.00;
+rule pn_7b  : money cite "Schedule PN, line 7 Col B" = if nc_pn_required then round_dollar(nc_pn.nc_cap_gain) else $0.00;
+rule pn_9b  : money cite "Schedule PN, line 9 Col B" = if nc_pn_required then round_dollar(nc_pn.nc_ira_dist) else $0.00;
+rule pn_10b : money cite "Schedule PN, line 10 Col B" = if nc_pn_required then round_dollar(nc_pn.nc_pension_dist) else $0.00;
+rule pn_11b : money cite "Schedule PN, line 11 Col B" = if nc_pn_required then round_dollar(nc_pn.nc_rental_k1) else $0.00;
+rule pn_13b : money cite "Schedule PN, line 13 Col B" = if nc_pn_required then round_dollar(nc_pn.nc_unemployment) else $0.00;
+rule pn_14b : money cite "Schedule PN, line 14 Col B" = if nc_pn_required then round_dollar(nc_pn.nc_ss_benefits) else $0.00;
+rule pn_15b : money cite "Schedule PN, line 15 Col B" = if nc_pn_required then round_dollar(nc_pn.nc_other_income) else $0.00;
+
+rule pn_16b : money cite "Schedule PN, line 16 Col B" =
+    pn_1b + pn_2b + pn_3b + pn_4b + pn_6b + pn_7b + pn_9b + pn_10b + pn_11b + pn_13b + pn_14b + pn_15b;
+
+rule pn_17aa : money cite "Schedule PN, line 17a Col A" = if nc_pn_required then nc_additions else $0.00;
+rule pn_17ab : money cite "Schedule PN, line 17a Col B" = if nc_pn_required then round_dollar(nc_pn.nc_add_muni_interest) else $0.00;
+rule pn_18a  : money cite "Schedule PN, line 18 Col A"  = pn_17aa;
+rule pn_18b  : money cite "Schedule PN, line 18 Col B"  = pn_17ab;
+
+rule pn_19ba : money cite "Schedule PN, line 19b Col A" = if nc_pn_required then nc_sched_s_treasury else $0.00;
+rule pn_19bb : money cite "Schedule PN, line 19b Col B" = if nc_pn_required then round_dollar(nc_pn.nc_ded_us_treasury) else $0.00;
+rule pn_19ca : money cite "Schedule PN, line 19c Col A" = if nc_pn_required then nc_sched_s_ss else $0.00;
+rule pn_19cb : money cite "Schedule PN, line 19c Col B" = if nc_pn_required then round_dollar(nc_pn.nc_ded_ss_benefits) else $0.00;
+rule pn_19da : money cite "Schedule PN, line 19d Col A" = if nc_pn_required then nc_sched_s_bailey else $0.00;
+rule pn_19db : money cite "Schedule PN, line 19d Col B" = if nc_pn_required then round_dollar(nc_pn.nc_ded_bailey) else $0.00;
+
+rule pn_20a  : money cite "Schedule PN, line 20 Col A" = pn_19ba + pn_19ca + pn_19da;
+rule pn_20b  : money cite "Schedule PN, line 20 Col B" = pn_19bb + pn_19cb + pn_19db;
+
+rule pn_21a  : money cite "Schedule PN, line 21 Col A / line 23" = pn_16a + pn_18a - pn_20a;
+rule pn_21b  : money cite "Schedule PN, line 21 Col B / line 22" = pn_16b + pn_18b - pn_20b;
+
+rule nc_pn_ratio : rational cite "Schedule PN, line 24 / D-400, line 13" =
+    if nc_pn_required and pn_21b > $0.00 and pn_21a > $0.00 then
+        clamp(pn_21b / pn_21a, 0.0, 1.0)
+    else
+        0.0;
+
+rule nc_taxable_income : money cite "NC D-400, line 14" =
+    if nc_pn_required then
+        round_dollar(nc_line12b_subtotal * nc_pn_ratio)
+    else
+        nc_line12b_subtotal;
+
+rule nc_tax : money cite "NC D-400, line 15 (2026 3.99% flat rate)" =
+    round_dollar(nc_taxable_income * nc_flat_rate);
+
+# --- NC Form D-400TC (Credit for Income Tax Paid to Another State/Country) --
+
+rule nc_tc_required : bool cite "NC Form D-400TC filing requirement" =
+    has(nc_other_state_tax)
+    and nc_other_state_tax.income_taxed_other_state > $0.00
+    and nc_other_state_tax.tax_paid_other_state > $0.00;
+
+rule nc_tc_line1 : money cite "D-400TC, line 1 (total resident income modified by NC adj)" =
+    if nc_tc_required then
+        max($0.00, if nc_pn_required then pn_21b else (fed_agi + nc_additions - nc_deductions))
+    else
+        $0.00;
+
+rule nc_tc_line2 : money cite "D-400TC, line 2 (portion taxed by another state)" =
+    if nc_tc_required then round_dollar(nc_other_state_tax.income_taxed_other_state) else $0.00;
+
+rule nc_tc_line3_ratio : rational cite "D-400TC, line 3 (line 2 / line 1)" =
+    if nc_tc_required and nc_tc_line1 > $0.00 then
+        clamp(nc_tc_line2 / nc_tc_line1, 0.0, 1.0)
+    else
+        0.0;
+
+rule nc_tc_line5_limit : money cite "D-400TC, line 5 (line 4 x line 3)" =
+    if nc_tc_required then round_dollar(nc_tax * nc_tc_line3_ratio) else $0.00;
+
+rule nc_tc_line6_paid : money cite "D-400TC, line 6 (net tax paid to other state)" =
+    if nc_tc_required then round_dollar(nc_other_state_tax.tax_paid_other_state) else $0.00;
+
+rule nc_tc_line7a : money cite "D-400TC, line 7a (lesser of line 5 or line 6)" =
+    min(nc_tc_line5_limit, nc_tc_line6_paid);
+
+rule nc_tc_line7b : int cite "D-400TC, line 7b (number of states/countries)" =
+    if nc_tc_required then nc_other_state_tax.num_states else 0;
+
+rule nc_tax_credits : money cite "D-400TC, line 20 / D-400, line 16" =
+    min(nc_tax, nc_tc_line7a);
+
+rule nc_tax_after_credits : money cite "NC D-400, lines 17 and 19" =
+    max($0.00, nc_tax - nc_tax_credits);
+
+rule nc_withheld : money cite "NC D-400, line 20a" =
+    round_dollar(
+        sum(w2, nc_withheld)
+        + sum(f1099_int, nc_withheld)
+        + sum(f1099_div, nc_withheld)
+        + sum(f1099_g, nc_withheld)
+        + sum(f1099_nec, nc_withheld)
+        + sum(f1099_r, nc_withheld)
+    );
+
+rule nc_estimated_payments : money cite "NC D-400, line 21a" =
+    round_dollar(
+        sum(estimated_payment where authority == payment_jurisdiction.nc,
+            amount)
+    );
+
+rule nc_total_payments : money cite "NC D-400, lines 23 and 25" =
+    nc_withheld + nc_estimated_payments;
+
+rule nc_tax_due : money cite "NC D-400, lines 26a and 27" =
+    max($0.00, nc_tax_after_credits - nc_total_payments);
+
+rule nc_overpayment : money cite "NC D-400, lines 28 and 34" =
+    max($0.00, nc_total_payments - nc_tax_after_credits);
+
+form "D-400" {
+    "6"   = fed_agi;
+    "7"   = nc_additions;
+    "8"   = nc_adjusted_gross_plus;
+    "9"   = nc_deductions;
+    "10a" = nc_child_count;
+    "10b" = nc_child_deduction;
+    "11"  = nc_deduction_line11;
+    "12a" = nc_total_deductions;
+    "12b" = nc_line12b_subtotal;
+    "13"  = nc_pn_ratio;
+    "14"  = nc_taxable_income;
+    "15"  = nc_tax;
+    "16"  = nc_tax_credits;
+    "17"  = nc_tax_after_credits;
+    "19"  = nc_tax_after_credits;
+    "20a" = nc_withheld;
+    "21a" = nc_estimated_payments;
+    "23"  = nc_total_payments;
+    "25"  = nc_total_payments;
+    "26a" = nc_tax_due;
+    "27"  = nc_tax_due;
+    "28"  = nc_overpayment;
+    "34"  = nc_overpayment;
+}
+
+form "D-400 Schedule A" {
+    "1"  = if nc_uses_itemized then nc_sched_a_mortgage else $0.00;
+    "2"  = if nc_uses_itemized then nc_sched_a_real_estate_tax else $0.00;
+    "3"  = if nc_uses_itemized then nc_sched_a_line3 else $0.00;
+    "5"  = if nc_uses_itemized then nc_sched_a_line5 else $0.00;
+    "6"  = if nc_uses_itemized then nc_sched_a_charity else $0.00;
+    "7a" = if nc_uses_itemized then nc_sched_a_medical_raw else $0.00;
+    "7b" = if nc_uses_itemized and nc_sched_a_medical_raw > $0.00 then fed_agi else $0.00;
+    "7c" = if nc_uses_itemized and nc_sched_a_medical_raw > $0.00 then nc_sched_a_medical_floor else $0.00;
+    "7d" = if nc_uses_itemized then nc_sched_a_medical else $0.00;
+    "8"  = if nc_uses_itemized then nc_sched_a_claim_of_right else $0.00;
+    "10" = if nc_uses_itemized then nc_itemized_deduction else $0.00;
+}
+
+form "D-400 Schedule S" {
+    "1"  = nc_additions;
+    "16" = nc_additions;
+    "18" = nc_sched_s_treasury;
+    "19" = nc_sched_s_ss;
+    "20" = nc_sched_s_bailey;
+    "21" = nc_sched_s_uniformed;
+    "41" = nc_deductions;
+}
+
+form "D-400 Schedule PN" {
+    "1_a"   = pn_1a;
+    "1_b"   = pn_1b;
+    "2_a"   = pn_2a;
+    "2_b"   = pn_2b;
+    "3_a"   = pn_3a;
+    "3_b"   = pn_3b;
+    "4_a"   = pn_4a;
+    "4_b"   = pn_4b;
+    "6_a"   = pn_6a;
+    "6_b"   = pn_6b;
+    "7_a"   = pn_7a;
+    "7_b"   = pn_7b;
+    "9_a"   = pn_9a;
+    "9_b"   = pn_9b;
+    "10_a"  = pn_10a;
+    "10_b"  = pn_10b;
+    "11_a"  = pn_11a;
+    "11_b"  = pn_11b;
+    "13_a"  = pn_13a;
+    "13_b"  = pn_13b;
+    "14_a"  = pn_14a;
+    "14_b"  = pn_14b;
+    "15_a"  = pn_15a;
+    "15_b"  = pn_15b;
+    "16_a"  = pn_16a;
+    "16_b"  = pn_16b;
+    "17a_a" = pn_17aa;
+    "17a_b" = pn_17ab;
+    "18_a"  = pn_18a;
+    "18_b"  = pn_18b;
+    "19b_a" = pn_19ba;
+    "19b_b" = pn_19bb;
+    "19c_a" = pn_19ca;
+    "19c_b" = pn_19cb;
+    "19d_a" = pn_19da;
+    "19d_b" = pn_19db;
+    "20_a"  = pn_20a;
+    "20_b"  = pn_20b;
+    "21_a"  = pn_21a;
+    "21_b"  = pn_21b;
+    "22"    = pn_21b;
+    "23"    = pn_21a;
+    "24"    = nc_pn_ratio;
+}
+
+form "D-400TC" {
+    "1"  = nc_tc_line1;
+    "2"  = nc_tc_line2;
+    "3"  = nc_tc_line3_ratio;
+    "4"  = if nc_tc_required then nc_tax else $0.00;
+    "5"  = nc_tc_line5_limit;
+    "6"  = nc_tc_line6_paid;
+    "7a" = nc_tc_line7a;
+    "7b" = nc_tc_line7b;
+    "16" = nc_tc_line7a;
+    "17" = if nc_tc_required then nc_tax else $0.00;
+    "18" = nc_tax_credits;
+    "20" = nc_tax_credits;
+}

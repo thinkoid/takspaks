@@ -1,0 +1,10 @@
+# takspak metadata (tab-separated key/value)
+format	1
+id	us_fed-2026
+jurisdiction	federal
+tax_year	2026
+revision	1
+engine_min	0.1.0
+schema	schemas/us_individual.schema
+provides_schema	yes
+rules	rules/us_fed_2026.rules

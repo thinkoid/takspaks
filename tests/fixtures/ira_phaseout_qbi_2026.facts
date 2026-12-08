@@ -1,0 +1,58 @@
+# Synthetic 2026 Single age-52 taxpayer exercising:
+#   - 2026 Notice 2025-67 Traditional IRA limit ($8,600 age 50+) and covered
+#     MAGI phaseout ($81,000..$91,000 -> $2,690 allowed at MAGI $87,881)
+#   - 2026 Form 8995 QBI deduction on Form 1040 line 13b ($5,576)
+#   - 2026 Schedule SE ($4,238 SE tax, $2,119 deductible half)
+#   - 2026 NC 3.99% flat rate ($2,890)
+# Hand-reconciled:
+#   W-2 = $60,000; Sched C net = $30,000 -> SE net = $27,705
+#   SE OASDI = $3,435; SE Med = $803; SE tax = $4,238; 1/2 SE ded = $2,119
+#   magi_ira = $90,000 - $2,119 = $87,881 -> limit = ceil(860 * 3119/10000) * 10 = $2,690
+#   AGI = $90,000 - $2,119 - $2,690 = $85,191
+#   Std ded (12e) = $16,100; QBI (13b) = round(0.20 * $27,881) = $5,576; line 14 = $21,676
+#   TI = $63,515 -> Tax Table midpoint $63,525 -> $8,688; total tax = $12,926
+#   NC TI = $85,191 - $12,750 = $72,441; NC tax (3.99%) = $2,890
+
+tax_year 2026;
+
+record taxpayer {
+    status     = single;
+    dob        = 1974-03-10;
+    first_name = "Casey";
+    last_name  = "Monroe";
+    ssn        = "000-00-2604";
+    address    = "55 Elm Terrace";
+    city       = "Durham";
+    state      = "NC";
+    zip        = "27701";
+    nc_county  = "DURHAM";
+}
+
+document w2 {
+    employer          = "Carolina Tech Labs";
+    wages             = $60_000.00;
+    fed_withheld      = $12_000.00;
+    ss_wages          = $60_000.00;
+    ss_withheld       = $3_720.00;
+    medicare_wages    = $60_000.00;
+    medicare_withheld = $870.00;
+    nc_withheld       = $3_000.00;
+}
+
+document f1099_nec {
+    payer       = "Appalachian Software LLC";
+    nonemp_comp = $35_000.00;
+}
+
+record business {
+    name           = "Monroe Consulting";
+    profession     = "Software Consulting";
+    business_code  = "541511";
+    office_expense = $3_000.00;
+    supplies       = $2_000.00;
+}
+
+record ira {
+    taxpayer_trad_contrib    = $8_600.00;
+    taxpayer_covered_at_work = true;
+}

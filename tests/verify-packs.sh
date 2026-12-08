@@ -95,6 +95,10 @@ SCHEMA_2025="${REPO_ROOT}/schemas/2025/us_individual.schema"
 FED_RULES="${REPO_ROOT}/packs/2025/us_fed/rules/us_fed_2025.rules"
 NC_RULES="${REPO_ROOT}/packs/2025/us_nc/rules/us_nc_2025.rules"
 
+SCHEMA_2026="${REPO_ROOT}/schemas/2026/us_individual.schema"
+FED_RULES_2026="${REPO_ROOT}/packs/2026/us_fed/rules/us_fed_2026.rules"
+NC_RULES_2026="${REPO_ROOT}/packs/2026/us_nc/rules/us_nc_2026.rules"
+
 ###### 1. Static .formmap validation via taks --validate-map
 
 if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
@@ -199,6 +203,48 @@ check_golden "amt_iso_6251_2025" "${REPO_ROOT}/tests/fixtures/amt_iso_6251_2025.
 check_golden "amt_mtc_8801_2025" "${REPO_ROOT}/tests/fixtures/amt_mtc_8801_2025.facts"
 check_golden "rental_pal_8582_k1_2025" "${REPO_ROOT}/tests/fixtures/rental_pal_8582_k1_2025.facts"
 check_golden "nc_part_year_pn_tc_2025" "${REPO_ROOT}/tests/fixtures/nc_part_year_pn_tc_2025.facts"
+
+###### 3b. Golden 2026 reconciliation fixtures & year-isolation check
+
+check_golden_2026() {
+    name="$1"
+    facts_file="$2"
+    expected_file="${REPO_ROOT}/tests/expected/${name}.txt"
+    actual_file="${WORK}/${name}.actual.txt"
+
+    if ! "${TAKS_BIN}" --schema "${SCHEMA_2026}" \
+            --facts "${facts_file}" \
+            --rules "${FED_RULES_2026}" --rules "${NC_RULES_2026}" \
+            --all-forms > "${actual_file}" 2>"${WORK}/${name}.err"; then
+        cat "${WORK}/${name}.err" >&2
+        fail "eval ${name}"
+        return 1
+    fi
+
+    if [ ! -f "${expected_file}" ]; then
+        fail "missing golden output: ${expected_file}"
+        return 1
+    fi
+
+    if diff -u "${expected_file}" "${actual_file}" >&2; then
+        pass "reconciliation: ${name}"
+    else
+        fail "reconciliation mismatch: ${name}"
+    fi
+}
+
+check_golden_2026 "nc_w2_2026" "${REPO_ROOT}/tests/fixtures/nc_w2_2026.facts"
+check_golden_2026 "amt_salt_2026" "${REPO_ROOT}/tests/fixtures/amt_salt_2026.facts"
+check_golden_2026 "sec68_itemized_2026" "${REPO_ROOT}/tests/fixtures/sec68_itemized_2026.facts"
+check_golden_2026 "ira_phaseout_qbi_2026" "${REPO_ROOT}/tests/fixtures/ira_phaseout_qbi_2026.facts"
+
+if "${TAKS_BIN}" --schema "${SCHEMA_2025}" \
+        --facts "${REPO_ROOT}/tests/fixtures/nc_w2_2026.facts" \
+        --rules "${FED_RULES}" > "${WORK}/yr_mismatch.out" 2>"${WORK}/yr_mismatch.err"; then
+    fail "2026 facts evaluated against 2025 rules should have failed"
+else
+    pass "tax-year isolation: rejects 2026 facts against 2025 rules"
+fi
 
 ###### 4. Fail-fast boundary checks (Direct FTC & single-employer SS overwithholding)
 

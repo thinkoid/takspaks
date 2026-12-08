@@ -1,0 +1,383 @@
+# Shared domain fact schema for US individual federal and state returns (2026).
+# Contains domain records only — never form line numbers.
+
+enum filing_status {
+    single,
+    mfj,
+    mfs,
+    hoh,
+    qss,
+}
+
+enum payment_jurisdiction {
+    federal,
+    nc,
+}
+
+enum person {
+    taxpayer,
+    spouse,
+}
+
+enum hsa_coverage {
+    self_only,
+    family,
+}
+
+enum retirement_plan_kind {
+    ira,
+    pension,
+}
+
+enum k1_entity_kind {
+    partnership,
+    s_corp,
+}
+
+enum nc_residency_kind {
+    full_year,
+    part_year,
+    nonresident,
+}
+
+required record taxpayer {
+    required status                : filing_status;
+    required dob                   : date;
+    optional first_name            : string;
+    optional middle_initial        : string;
+    optional last_name             : string;
+    optional ssn                   : string;
+    optional address               : string;
+    optional apt                   : string;
+    optional city                  : string;
+    optional state                 : string;
+    optional zip                   : string;
+    optional nc_county             : string;
+    optional nc_full_year_resident : bool default true;
+    optional digital_assets        : bool default false;
+    optional blind                 : bool default false;
+    optional mfs_spouse_itemizes       : bool default false;
+    optional mfs_lived_apart_all_year  : bool default false;
+    optional foreign_account           : bool default false;
+    optional fbar_required         : bool default false;
+    optional foreign_account_countries : string;
+    optional foreign_trust         : bool default false;
+    optional educator_expenses     : money default $0.00;
+}
+
+optional record spouse {
+    required dob                   : date;
+    optional first_name            : string;
+    optional middle_initial        : string;
+    optional last_name             : string;
+    optional ssn                   : string;
+    optional nc_full_year_resident : bool default true;
+    optional blind                 : bool default false;
+    optional educator_expenses     : money default $0.00;
+}
+
+# Prior-year carryovers enter as explicit user facts rather than cross-year
+# rule inheritance. Carryover amounts are positive magnitudes.
+optional record prior_year {
+    optional short_term_cap_loss_carryover : money default $0.00;
+    optional long_term_cap_loss_carryover  : money default $0.00;
+    optional taxable_state_tax_refund      : money default $0.00;
+    optional qbi_loss_carryforward         : money default $0.00;
+    optional reit_ptp_loss_carryforward    : money default $0.00;
+    optional foreign_tax_carryover         : money default $0.00;
+    optional prior_amt_paid                : money default $0.00;
+    optional prior_amt_exclusion_tax       : money default $0.00;
+    optional prior_amt_credit_carryforward : money default $0.00;
+}
+
+document w2 {
+    required employer            : string;
+    optional owner               : person default taxpayer;
+    required wages               : money;
+    required fed_withheld        : money;
+    optional ss_wages            : money default $0.00;
+    optional ss_withheld         : money default $0.00;
+    optional medicare_wages      : money default $0.00;
+    optional medicare_withheld   : money default $0.00;
+    optional hsa_employer_contrib : money default $0.00;
+    optional nc_withheld         : money default $0.00;
+}
+
+# Health Savings Account (Form 8889) for the taxpayer (self-only or family HDHP).
+optional record hsa {
+    required coverage                   : hsa_coverage;
+    optional months_eligible            : int default 12;
+    optional direct_contributions       : money default $0.00;
+    optional employer_contributions     : money default $0.00;
+    optional distributions              : money default $0.00;
+    optional rollover_distributions     : money default $0.00;
+    optional qualified_medical_expenses : money default $0.00;
+    optional penalty_exception          : bool default false;
+}
+
+# Itemized deductions (Federal Schedule A & NC D-400 Schedule A).
+# If state_local_income_tax is omitted, Federal Schedule A line 5a defaults to
+# current-year state withholding plus NC estimated payments; setting it
+# explicitly overrides that automatic total (no double-counting).
+# For tax year 2026, charity_cash also feeds Form 1040 line 12f (IRC 170(p)
+# non-itemizer cash charitable deduction, up to $1,000 / $2,000 MFJ) when the
+# taxpayer takes the standard deduction.
+optional record itemized {
+    optional medical_expenses         : money default $0.00;
+    optional state_local_income_tax   : money;
+    optional state_local_sales_tax    : money default $0.00;
+    optional real_estate_tax          : money default $0.00;
+    optional personal_property_tax    : money default $0.00;
+    optional other_taxes              : money default $0.00;
+    optional mortgage_interest_1098   : money default $0.00;
+    optional mortgage_interest_other  : money default $0.00;
+    optional mortgage_points_other    : money default $0.00;
+    optional charity_cash             : money default $0.00;
+    optional charity_noncash          : money default $0.00;
+    optional charity_carryover        : money default $0.00;
+    optional claim_of_right_repayment : money default $0.00;
+    optional elect_itemized_fed       : bool  default false;
+    optional elect_itemized_nc        : bool  default false;
+}
+
+# Dependents (Form 1040, Schedule 8812 CTC/ODC, NC Child Deduction).
+document dependent {
+    required first_name           : string;
+    required last_name            : string;
+    required ssn                  : string;
+    required relationship         : string;
+    required dob                  : date;
+    optional has_valid_ssn        : bool default true;
+    optional lived_with_over_half : bool default true;
+    optional lived_in_us          : bool default true;
+    optional full_time_student    : bool default false;
+    optional permanently_disabled : bool default false;
+}
+
+document f1099_int {
+    required payer                    : string;
+    required taxable_interest         : money;
+    optional early_withdrawal_penalty : money default $0.00;
+    optional tax_exempt_interest      : money default $0.00;
+    optional us_treasury_interest     : money default $0.00;
+    optional non_nc_muni_interest     : money default $0.00;
+    optional fed_withheld             : money default $0.00;
+    optional nc_withheld              : money default $0.00;
+}
+
+document f1099_div {
+    required payer                      : string;
+    required ordinary_dividends         : money;
+    optional qualified_dividends        : money default $0.00;
+    optional cap_gain_dist              : money default $0.00;
+    optional section_199a_dividends     : money default $0.00;
+    optional foreign_tax_paid           : money default $0.00;
+    optional foreign_source_income      : money default $0.00;
+    optional foreign_qualified_dividends : money default $0.00;
+    optional fed_withheld               : money default $0.00;
+    optional nc_withheld                : money default $0.00;
+}
+
+# Optional Form 1116 metadata (passive category income, IRC 904).
+optional record foreign_tax {
+    optional country         : string default "RIC";
+    optional direct_expenses : money default $0.00;
+    optional date_paid       : string default "VARIOUS";
+}
+
+# Retirement plan distributions (Form 1099-R -> Form 1040 lines 4a/4b or 5a/5b).
+document f1099_r {
+    required payer               : string;
+    required gross_distribution  : money;
+    required taxable_amount      : money;
+    optional plan_kind           : retirement_plan_kind default pension;
+    optional distribution_code   : string default "7";
+    optional fed_withheld        : money default $0.00;
+    optional nc_withheld         : money default $0.00;
+    optional nc_bailey_exempt    : bool  default false;
+    optional nc_uniformed_exempt : bool  default false;
+}
+
+# Social Security benefits (Form SSA-1099 -> Form 1040 lines 6a/6b; NC Schedule S line 19).
+document ssa_1099 {
+    optional owner        : person default taxpayer;
+    required net_benefits : money;
+    optional fed_withheld : money default $0.00;
+}
+
+# Traditional IRA contributions & workplace plan coverage (Schedule 1 line 20, Pub. 590-A).
+optional record ira {
+    optional taxpayer_trad_contrib    : money default $0.00;
+    optional taxpayer_covered_at_work : bool  default false;
+    optional spouse_trad_contrib      : money default $0.00;
+    optional spouse_covered_at_work   : bool  default false;
+}
+
+# Schedule 1-A additional deductions (P.L. 119-21: tips, overtime, car loan interest).
+# Part V (Enhanced Deduction for Seniors) is computed automatically from taxpayer/spouse dob.
+optional record sched1a {
+    optional qualified_tips_w2           : money default $0.00;
+    optional qualified_tips_business     : money default $0.00;
+    optional qualified_overtime_w2       : money default $0.00;
+    optional qualified_overtime_business : money default $0.00;
+    optional vehicle_1_vin               : string;
+    optional vehicle_1_interest_sched    : money default $0.00;
+    optional vehicle_1_interest          : money default $0.00;
+    optional vehicle_2_vin               : string;
+    optional vehicle_2_interest_sched    : money default $0.00;
+    optional vehicle_2_interest          : money default $0.00;
+}
+
+document f1099_nec {
+    required payer        : string;
+    required nonemp_comp  : money;
+    optional fed_withheld : money default $0.00;
+    optional nc_withheld  : money default $0.00;
+}
+
+# Sole proprietorship business activity (Schedule C, Schedule SE, Form 8995).
+optional record business {
+    optional name                  : string;
+    optional profession            : string;
+    optional business_code         : string;
+    optional ein                   : string;
+    optional gross_receipts        : money default $0.00;
+    optional returns_allowances    : money default $0.00;
+    optional cost_of_goods_sold    : money default $0.00;
+    optional other_income          : money default $0.00;
+    optional advertising           : money default $0.00;
+    optional car_truck             : money default $0.00;
+    optional commissions_fees      : money default $0.00;
+    optional contract_labor        : money default $0.00;
+    optional depreciation          : money default $0.00;
+    optional insurance             : money default $0.00;
+    optional interest_other        : money default $0.00;
+    optional legal_professional    : money default $0.00;
+    optional office_expense        : money default $0.00;
+    optional rent_other            : money default $0.00;
+    optional repairs_maintenance   : money default $0.00;
+    optional supplies              : money default $0.00;
+    optional taxes_licenses        : money default $0.00;
+    optional travel                : money default $0.00;
+    optional meals_deductible      : money default $0.00;
+    optional utilities             : money default $0.00;
+    optional wages_paid            : money default $0.00;
+    optional other_expenses        : money default $0.00;
+    optional home_office_deduction : money default $0.00;
+    optional is_qbi_qualified      : bool  default true;
+}
+
+document f1099_b {
+    required description     : string;
+    required acquired        : date;
+    required sold            : date;
+    required proceeds        : money;
+    required cost_basis      : money;
+    optional basis_reported  : bool default true;
+    optional adjustment_code : string;
+    optional adjustment      : money default $0.00;
+}
+
+document f1099_g {
+    required payer             : string;
+    required unemployment_comp : money;
+    optional fed_withheld      : money default $0.00;
+    optional nc_withheld       : money default $0.00;
+}
+
+document f1098_e {
+    required lender        : string;
+    required interest_paid : money;
+}
+
+document estimated_payment {
+    required authority    : payment_jurisdiction;
+    required paid_on      : date;
+    required amount       : money;
+    optional is_extension : bool default false;
+}
+
+# Incentive Stock Option (ISO) exercise (Form 3921 -> Form 6251 line 2i).
+document f3921 {
+    required corporation     : string;
+    required exercise_date   : date;
+    required exercise_price  : money;
+    required fmv_on_exercise : money;
+    required shares          : int;
+}
+
+# Optional Form 6251 AMT adjustments beyond Form 3921 ISOs and automatic SALT/std ded add-back.
+optional record amt {
+    optional private_activity_bond_interest : money default $0.00;
+    optional property_disposition_adj       : money default $0.00;
+    optional other_adjustments              : money default $0.00;
+}
+
+# Single rental real estate property (Schedule E Part I, Property A, & Form 8582).
+optional record rental {
+    optional address              : string;
+    optional property_type        : string default "1";
+    optional fair_rental_days     : int default 365;
+    optional personal_use_days    : int default 0;
+    optional active_participation : bool default true;
+    optional rents_received       : money default $0.00;
+    optional advertising          : money default $0.00;
+    optional auto_travel          : money default $0.00;
+    optional cleaning_maintenance : money default $0.00;
+    optional commissions          : money default $0.00;
+    optional insurance            : money default $0.00;
+    optional legal_professional   : money default $0.00;
+    optional management_fees      : money default $0.00;
+    optional mortgage_interest    : money default $0.00;
+    optional other_interest       : money default $0.00;
+    optional repairs              : money default $0.00;
+    optional supplies             : money default $0.00;
+    optional taxes                : money default $0.00;
+    optional utilities            : money default $0.00;
+    optional depreciation         : money default $0.00;
+    optional other_expenses       : money default $0.00;
+    optional prior_unallowed_loss : money default $0.00;
+}
+
+# Partnership (1065) or S-Corporation (1120-S) Schedule K-1 (Schedule E Part II).
+document k1_entity {
+    required name                 : string;
+    required entity_kind          : k1_entity_kind;
+    optional ein                  : string;
+    optional is_passive           : bool default false;
+    optional ordinary_income      : money default $0.00;
+    optional prior_unallowed_loss : money default $0.00;
+}
+
+# NC D-400 Schedule PN part-year / nonresident income allocation.
+optional record nc_pn {
+    optional taxpayer_status      : nc_residency_kind default full_year;
+    optional taxpayer_began       : string; # MM-DD-YY
+    optional taxpayer_ended       : string; # MM-DD-YY
+    optional spouse_status        : nc_residency_kind default full_year;
+    optional spouse_began         : string; # MM-DD-YY
+    optional spouse_ended         : string; # MM-DD-YY
+    optional nc_wages             : money default $0.00;
+    optional nc_interest          : money default $0.00;
+    optional nc_dividends         : money default $0.00;
+    optional nc_state_refund      : money default $0.00;
+    optional nc_business_income   : money default $0.00;
+    optional nc_cap_gain          : money default $0.00;
+    optional nc_ira_dist          : money default $0.00;
+    optional nc_pension_dist      : money default $0.00;
+    optional nc_rental_k1         : money default $0.00;
+    optional nc_unemployment      : money default $0.00;
+    optional nc_ss_benefits       : money default $0.00;
+    optional nc_other_income      : money default $0.00;
+    optional nc_add_muni_interest : money default $0.00;
+    optional nc_ded_us_treasury   : money default $0.00;
+    optional nc_ded_ss_benefits   : money default $0.00;
+    optional nc_ded_bailey        : money default $0.00;
+}
+
+# NC Form D-400TC Part 1: Credit for Income Tax Paid to Another State or Country.
+optional record nc_other_state_tax {
+    optional income_taxed_other_state : money default $0.00;
+    optional tax_paid_other_state     : money default $0.00;
+    optional num_states               : int default 1;
+}
