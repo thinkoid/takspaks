@@ -43,7 +43,15 @@ Fetch and verify official blank 2025 PDF templates into `cache/2025/`:
 ./tools/fetch-templates.sh -o cache/2025
 ```
 
-Build and sign a `.takspak` archive (prompts if the Ed25519 key is encrypted):
+Build, sign, and double-verify all 2025 `.takspak` archives in one pass
+(accepts a plain PEM, passphrase-encrypted PKCS#8 PEM, or GPG-encrypted
+`.asc`/`.gpg` key; decrypts once into RAM-backed `/dev/shm` and wipes on exit):
+
+```sh
+./tools/release-packs.sh --key /path/to/takspaks-release.key.asc
+```
+
+Or build and sign a single `.takspak` archive directly:
 
 ```sh
 ./tools/build-pack.sh \
