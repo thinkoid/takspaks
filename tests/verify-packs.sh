@@ -368,48 +368,63 @@ openssl pkey -in "${WORK}/ephem.key" -pubout -out "${WORK}/ephem.pub" >/dev/null
 openssl genpkey -algorithm ED25519 -out "${WORK}/wrong.key" >/dev/null 2>&1
 openssl pkey -in "${WORK}/wrong.key" -pubout -out "${WORK}/wrong.pub" >/dev/null 2>&1
 
+PAK="${SYN_DIST}/syn_test-2025-r1.takspak"
 if "${REPO_ROOT}/tools/build-pack.sh" \
         --pack "${SYN_PACK}" \
         --templates-dir "${SYN_TMPL}" \
         --key "${WORK}/ephem.key" \
-        --out-dir "${SYN_DIST}" >/dev/null; then
+        --out-dir "${SYN_DIST}" >/dev/null && [ -f "${PAK}" ]; then
     pass "build-pack.sh signed archive"
-else
-    fail "build-pack.sh signed archive failed"
-fi
 
-PAK="${SYN_DIST}/syn_test-2025-r1.takspak"
-if "${REPO_ROOT}/tools/verify-pack.sh" --pack "${PAK}" --pubkey "${WORK}/ephem.pub" >/dev/null; then
-    pass "verify-pack.sh accepts valid Ed25519 archive"
-else
-    fail "verify-pack.sh rejected valid Ed25519 archive"
-fi
+    if "${REPO_ROOT}/tools/verify-pack.sh" --pack "${PAK}" --pubkey "${WORK}/ephem.pub" >/dev/null; then
+        pass "verify-pack.sh accepts valid Ed25519 archive"
+    else
+        fail "verify-pack.sh rejected valid Ed25519 archive"
+    fi
 
-if "${REPO_ROOT}/tools/verify-pack.sh" --pack "${PAK}" --pubkey "${WORK}/wrong.pub" >/dev/null 2>&1; then
-    fail "verify-pack.sh accepted wrong public key"
-else
-    pass "verify-pack.sh rejects wrong public key"
-fi
+    if "${REPO_ROOT}/tools/verify-pack.sh" --pack "${PAK}" --pubkey "${WORK}/wrong.pub" >/dev/null 2>"${WORK}/wrong_key.err"; then
+        fail "verify-pack.sh accepted wrong public key"
+    elif grep -q "Ed25519 signature verification FAILED" "${WORK}/wrong_key.err"; then
+        pass "verify-pack.sh rejects wrong public key"
+    else
+        cat "${WORK}/wrong_key.err" >&2
+        fail "verify-pack.sh failed wrong-key check without signature diagnostic"
+    fi
 
-# Inject an unlisted file into a copy of the archive; verifier must reject it.
-cp -- "${PAK}" "${WORK}/injected.takspak"
-printf 'sneaky\n' > "${WORK}/evil.txt"
-(cd "${WORK}" && zip -q "${WORK}/injected.takspak" evil.txt)
-if "${REPO_ROOT}/tools/verify-pack.sh" --pack "${WORK}/injected.takspak" --pubkey "${WORK}/ephem.pub" >/dev/null 2>&1; then
-    fail "verify-pack.sh accepted archive with unlisted member"
-else
-    pass "verify-pack.sh rejects unlisted member"
-fi
+    # Inject an unlisted file into a copy of the archive; verifier must reject it.
+    printf 'sneaky\n' > "${WORK}/evil.txt"
+    if cp -- "${PAK}" "${WORK}/injected.takspak" && \
+       (cd "${WORK}" && zip -q "${WORK}/injected.takspak" evil.txt); then
+        if "${REPO_ROOT}/tools/verify-pack.sh" --pack "${WORK}/injected.takspak" --pubkey "${WORK}/ephem.pub" >/dev/null 2>"${WORK}/injected.err"; then
+            fail "verify-pack.sh accepted archive with unlisted member"
+        elif grep -q "archive file set does not match MANIFEST.sha256" "${WORK}/injected.err"; then
+            pass "verify-pack.sh rejects unlisted member"
+        else
+            cat "${WORK}/injected.err" >&2
+            fail "verify-pack.sh failed unlisted-member check without manifest-set diagnostic"
+        fi
+    else
+        fail "could not build injected archive for unlisted-member test"
+    fi
 
-# Tamper with a signed member; verifier must reject it.
-cp -- "${PAK}" "${WORK}/tampered.takspak"
-mkdir -p "${WORK}/rules"
-printf '# tampered\n' > "${WORK}/rules/syn.rules"
-(cd "${WORK}" && zip -q "${WORK}/tampered.takspak" rules/syn.rules)
-if "${REPO_ROOT}/tools/verify-pack.sh" --pack "${WORK}/tampered.takspak" --pubkey "${WORK}/ephem.pub" >/dev/null 2>&1; then
-    fail "verify-pack.sh accepted tampered member"
+    # Tamper with a signed member; verifier must reject it.
+    mkdir -p "${WORK}/rules"
+    printf '# tampered\n' > "${WORK}/rules/syn.rules"
+    if cp -- "${PAK}" "${WORK}/tampered.takspak" && \
+       (cd "${WORK}" && zip -q "${WORK}/tampered.takspak" rules/syn.rules); then
+        if "${REPO_ROOT}/tools/verify-pack.sh" --pack "${WORK}/tampered.takspak" --pubkey "${WORK}/ephem.pub" >/dev/null 2>"${WORK}/tampered.err"; then
+            fail "verify-pack.sh accepted tampered member"
+        elif grep -q "SHA-256 mismatch" "${WORK}/tampered.err"; then
+            pass "verify-pack.sh rejects tampered member"
+        else
+            cat "${WORK}/tampered.err" >&2
+            fail "verify-pack.sh failed tamper check without SHA-256 diagnostic"
+        fi
+    else
+        fail "could not build tampered archive for tamper test"
+    fi
 else
-    pass "verify-pack.sh rejects tampered member"
+    fail "build-pack.sh signed archive failed (skipping dependent verify-pack.sh checks)"
 fi
 
 ###### 7. Optional live 2025 template & pack build + PDF fill checks
