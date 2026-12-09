@@ -1,0 +1,60 @@
+# Synthetic 2025 demo case: Married NC homeowners with 2 children & HSA (starter profile).
+# Open this file, then Import PDF -> select all *.pdf in this folder.
+# All identifiers are fictional (SSNs use invalid 000 area range).
+
+tax_year 2025;
+
+record taxpayer {
+    status                = mfj;
+    dob                   = 1984-03-18;
+    first_name            = "Elena";
+    middle_initial        = "M";
+    last_name             = "Vance";
+    ssn                   = "000-00-1004";
+    address               = "415 Dogwood Trail";
+    city                  = "Cary";
+    state                 = "NC";
+    zip                   = "27513";
+    nc_county             = "Wake";
+    nc_full_year_resident = true;
+    digital_assets        = false;
+}
+
+record spouse {
+    dob                   = 1983-11-04;
+    first_name            = "David";
+    middle_initial        = "T";
+    last_name             = "Vance";
+    ssn                   = "000-00-1005";
+    nc_full_year_resident = true;
+}
+
+document dependent {
+    first_name   = "Maya";
+    last_name    = "Vance";
+    ssn          = "000-00-1041";
+    relationship = "Daughter";
+    dob          = 2014-05-12;
+}
+
+document dependent {
+    first_name   = "Noah";
+    last_name    = "Vance";
+    ssn          = "000-00-1042";
+    relationship = "Son";
+    dob          = 2018-08-29;
+}
+
+record hsa {
+    coverage                   = family;
+    months_eligible            = 12;
+    direct_contributions       = $3_500.00;
+    distributions              = $1_200.00;
+    qualified_medical_expenses = $1_200.00;
+}
+
+record itemized {
+    mortgage_interest_1098 = $18_400.00;
+    real_estate_tax        = $6_200.00;
+    charity_cash           = $7_500.00;
+}

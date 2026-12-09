@@ -1,0 +1,45 @@
+# Synthetic 2025 demo case: Salaried NC engineer (complete reference).
+# Source of truth for tools/make-demo-cases PDF generation.
+# All identifiers are fictional (SSN uses invalid 000 area range).
+
+tax_year 2025;
+
+record taxpayer {
+    status                = single;
+    dob                   = 1988-06-15;
+    first_name            = "Jordan";
+    middle_initial        = "A";
+    last_name             = "Mercer";
+    ssn                   = "000-00-1001";
+    address               = "742 Pinecrest Way";
+    apt                   = "4B";
+    city                  = "Raleigh";
+    state                 = "NC";
+    zip                   = "27601";
+    nc_county             = "Wake";
+    nc_full_year_resident = true;
+    digital_assets        = false;
+}
+
+document w2 {
+    employer          = "Piedmont Precision Instruments LLC";
+    wages             = $88_500.00;
+    fed_withheld      = $12_100.00;
+    ss_wages          = $88_500.00;
+    ss_withheld       = $5_487.00;
+    medicare_wages    = $88_500.00;
+    medicare_withheld = $1_283.25;
+    nc_withheld       = $3_400.00;
+}
+
+document f1099_int {
+    payer                = "Triangle Credit Union";
+    taxable_interest     = $1_420.00;
+    us_treasury_interest = $520.00;
+    tax_exempt_interest  = $250.00;
+}
+
+document f1098_e {
+    lender        = "Carolina Education Servicing";
+    interest_paid = $1_850.00;
+}

@@ -1,0 +1,54 @@
+# Synthetic 2025 demo case: Small-business partner & rental landlord (complete reference).
+# Source of truth for tools/make-demo-cases PDF generation.
+# All identifiers are fictional (SSN/EIN use invalid 000/00 prefixes).
+
+tax_year 2025;
+
+record taxpayer {
+    status                = single;
+    dob                   = 1979-08-25;
+    first_name            = "Claire";
+    middle_initial        = "E";
+    last_name             = "Sutton";
+    ssn                   = "000-00-1010";
+    address               = "508 Elmwood Dr";
+    city                  = "Greensboro";
+    state                 = "NC";
+    zip                   = "27401";
+    nc_county             = "Guilford";
+    nc_full_year_resident = true;
+    digital_assets        = false;
+}
+
+record rental {
+    address              = "1120 Wendover Ave, Greensboro, NC 27405";
+    property_type        = "1";
+    fair_rental_days     = 365;
+    personal_use_days    = 0;
+    active_participation = true;
+    rents_received       = $26_400.00;
+    insurance            = $1_850.00;
+    mortgage_interest    = $9_400.00;
+    repairs              = $3_200.00;
+    taxes                = $2_800.00;
+    depreciation         = $11_650.00;
+}
+
+document w2 {
+    employer          = "Triad Logistics Analytics Inc";
+    wages             = $112_000.00;
+    fed_withheld      = $18_900.00;
+    ss_wages          = $112_000.00;
+    ss_withheld       = $6_944.00;
+    medicare_wages    = $112_000.00;
+    medicare_withheld = $1_624.00;
+    nc_withheld       = $4_750.00;
+}
+
+document k1_entity {
+    name            = "Piedmont Design Partners LP";
+    entity_kind     = partnership;
+    ein             = "00-4821903";
+    is_passive      = false;
+    ordinary_income = $24_500.00;
+}

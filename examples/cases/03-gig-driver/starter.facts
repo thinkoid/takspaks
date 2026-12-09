@@ -1,0 +1,82 @@
+# Synthetic 2025 demo case: Rideshare and delivery gig driver (starter profile).
+# Open this file, then Import PDF -> select all *.pdf in this folder.
+# All identifiers are fictional (SSN uses invalid 000 area range).
+
+tax_year 2025;
+
+record taxpayer {
+    status                = single;
+    dob                   = 1991-02-14;
+    first_name            = "Devon";
+    middle_initial        = "K";
+    last_name             = "Brooks";
+    ssn                   = "000-00-1003";
+    address               = "1204 South Blvd";
+    apt                   = "209";
+    city                  = "Charlotte";
+    state                 = "NC";
+    zip                   = "28203";
+    nc_county             = "Mecklenburg";
+    nc_full_year_resident = true;
+    digital_assets        = false;
+}
+
+record business {
+    name                  = "Devon Brooks Delivery and Rides";
+    profession            = "Rideshare and local courier";
+    business_code         = "485300";
+    car_truck             = $9_840.00;
+    insurance             = $1_620.00;
+    supplies              = $480.00;
+    utilities             = $720.00;
+    home_office_deduction = $900.00;
+    is_qbi_qualified      = true;
+}
+
+document estimated_payment {
+    authority = federal;
+    paid_on   = 2025-04-15;
+    amount    = $2_600.00;
+}
+
+document estimated_payment {
+    authority = federal;
+    paid_on   = 2025-06-16;
+    amount    = $2_600.00;
+}
+
+document estimated_payment {
+    authority = federal;
+    paid_on   = 2025-09-15;
+    amount    = $2_600.00;
+}
+
+document estimated_payment {
+    authority = federal;
+    paid_on   = 2026-01-15;
+    amount    = $2_600.00;
+}
+
+document estimated_payment {
+    authority = nc;
+    paid_on   = 2025-04-15;
+    amount    = $400.00;
+}
+
+document estimated_payment {
+    authority = nc;
+    paid_on   = 2025-06-16;
+    amount    = $400.00;
+}
+
+document estimated_payment {
+    authority = nc;
+    paid_on   = 2025-09-15;
+    amount    = $400.00;
+}
+
+document estimated_payment {
+    authority = nc;
+    paid_on   = 2026-01-15;
+    amount    = $400.00;
+}

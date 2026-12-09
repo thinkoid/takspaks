@@ -1,0 +1,852 @@
+#!/usr/bin/env python3
+"""
+make-demo-cases - Generate synthetic 2025 tax PDF documents for takspaks demo cases.
+
+Reads each case's complete.facts under examples/cases/<case>/ as the single
+source of truth and writes clean, boxed text-layer PDF statements (W-2,
+1099-INT, 1099-DIV, 1099-R, SSA-1099, 1099-NEC, 1099-B, 1099-G, 1098-E,
+Form 3921, Schedule K-1, and consolidated multi-form brokerage PDFs).
+
+Usage:
+    ./tools/make-demo-cases [--case <name>] [--out <dir>] [--clean]
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+from typing import Any
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+CASES_ROOT = REPO_ROOT / "examples" / "cases"
+
+
+###### Minimal .facts parser (single source of truth)
+
+def parse_facts(path: Path) -> dict[str, Any]:
+    """Parse taks .facts records and documents into a structured dict."""
+    text = path.read_text(encoding="utf-8")
+    # Strip line comments outside strings.
+    cleaned_lines: list[str] = []
+    for line in text.splitlines():
+        out: list[str] = []
+        in_str = False
+        esc = False
+        for ch in line:
+            if esc:
+                out.append(ch)
+                esc = False
+            elif ch == "\\" and in_str:
+                out.append(ch)
+                esc = True
+            elif ch == '"':
+                in_str = not in_str
+                out.append(ch)
+            elif ch == "#" and not in_str:
+                break
+            else:
+                out.append(ch)
+        cleaned_lines.append("".join(out))
+    body = "\n".join(cleaned_lines)
+
+    year_m = re.search(r"\btax_year\s+(\d{4})\s*;", body)
+    tax_year = int(year_m.group(1)) if year_m else 2025
+
+    records: dict[str, dict[str, str]] = {}
+    documents: list[tuple[str, dict[str, str]]] = []
+
+    block_re = re.compile(r"\b(record|document)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{([^}]*)\}", re.S)
+    field_re = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^;]+);")
+
+    for m in block_re.finditer(body):
+        kind, name, inner = m.group(1), m.group(2), m.group(3)
+        fields: dict[str, str] = {}
+        for fm in field_re.finditer(inner):
+            k = fm.group(1).strip()
+            v = fm.group(2).strip()
+            if len(v) >= 2 and v[0] == '"' and v[-1] == '"':
+                v = v[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+            fields[k] = v
+        if kind == "record":
+            records[name] = fields
+        else:
+            documents.append((name, fields))
+
+    return {"tax_year": tax_year, "records": records, "documents": documents}
+
+
+def parse_money_cents(raw: str | None) -> int:
+    """Convert '$88_500.00' or '0' to integer cents."""
+    if not raw:
+        return 0
+    s = raw.strip().replace("$", "").replace("_", "").replace(",", "")
+    if not s:
+        return 0
+    neg = s.startswith("-")
+    if neg:
+        s = s[1:]
+    if "." in s:
+        whole, frac = s.split(".", 1)
+        frac = (frac + "00")[:2]
+    else:
+        whole, frac = s, "00"
+    cents = int(whole or "0") * 100 + int(frac)
+    return -cents if neg else cents
+
+
+def fmt_money(raw: str | None) -> str:
+    cents = parse_money_cents(raw)
+    neg = cents < 0
+    cents = abs(cents)
+    whole, frac = divmod(cents, 100)
+    s = f"${whole:,}.{frac:02d}"
+    return f"-{s}" if neg else s
+
+
+def is_nonzero_money(raw: str | None) -> bool:
+    return parse_money_cents(raw) != 0
+
+
+def fake_ein(seed: str) -> str:
+    """Deterministic invalid-prefix synthetic EIN (00-XXXXXXX)."""
+    digest = hashlib.sha256(seed.encode("utf-8")).hexdigest()
+    num = int(digest[:8], 16) % 9_000_000 + 1_000_000
+    return f"00-{num:07d}"
+
+
+def slugify(name: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+    return s or "doc"
+
+
+def person_info(parsed: dict[str, Any], owner: str = "taxpayer") -> tuple[str, str, str]:
+    """Return (full_name, ssn, address_line) for taxpayer or spouse."""
+    tp = parsed["records"].get("taxpayer", {})
+    rec = parsed["records"].get("spouse", tp) if owner == "spouse" else tp
+    parts = [rec.get("first_name", ""), rec.get("middle_initial", ""), rec.get("last_name", "")]
+    name = " ".join(p for p in parts if p) or "Alex Example"
+    ssn = rec.get("ssn", tp.get("ssn", "000-00-0000"))
+    street = tp.get("address", "100 Main St")
+    if tp.get("apt"):
+        street = f"{street} Apt {tp['apt']}"
+    city_st = f"{tp.get('city', 'Raleigh')}, {tp.get('state', 'NC')} {tp.get('zip', '27601')}"
+    return name, ssn, f"{street}, {city_st}"
+
+
+###### Minimal PDF 1.4 Writer (zero dependencies, US Letter 612x792)
+
+PAGE_W = 612.0
+PAGE_H = 792.0
+
+
+def pdf_escape(text: str) -> str:
+    out: list[str] = []
+    for ch in text:
+        code = ord(ch)
+        if ch == "\\":
+            out.append("\\\\")
+        elif ch == "(":
+            out.append("\\(")
+        elif ch == ")":
+            out.append("\\)")
+        elif 32 <= code <= 126:
+            out.append(ch)
+        elif ch == "\u2014":
+            out.append("--")
+        elif ch == "\u2013":
+            out.append("-")
+        elif ch in ("\u2018", "\u2019"):
+            out.append("'")
+        elif ch in ("\u201c", "\u201d"):
+            out.append('"')
+        else:
+            out.append("?")
+    return "".join(out)
+
+
+class PageCanvas:
+    """Top-down drawing canvas (top=0 at page top, top=792 at page bottom)."""
+
+    def __init__(self) -> None:
+        self.ops: list[str] = []
+
+    def _y(self, top: float) -> float:
+        return PAGE_H - top
+
+    def fill_rect(self, x: float, top: float, w: float, h: float,
+                  rgb: tuple[float, float, float]) -> None:
+        r, g, b = rgb
+        y = self._y(top + h)
+        self.ops.append(f"q {r:.3f} {g:.3f} {b:.3f} rg {x:.1f} {y:.1f} {w:.1f} {h:.1f} re f Q")
+
+    def stroke_rect(self, x: float, top: float, w: float, h: float,
+                    lw: float = 0.6, rgb: tuple[float, float, float] = (0.32, 0.35, 0.40)) -> None:
+        r, g, b = rgb
+        y = self._y(top + h)
+        self.ops.append(f"q {lw:.2f} w {r:.3f} {g:.3f} {b:.3f} RG {x:.1f} {y:.1f} {w:.1f} {h:.1f} re S Q")
+
+    def hline(self, x1: float, x2: float, top: float,
+              lw: float = 0.6, rgb: tuple[float, float, float] = (0.32, 0.35, 0.40)) -> None:
+        r, g, b = rgb
+        y = self._y(top)
+        self.ops.append(f"q {lw:.2f} w {r:.3f} {g:.3f} {b:.3f} RG {x1:.1f} {y:.1f} m {x2:.1f} {y:.1f} l S Q")
+
+    def text(self, x: float, top: float, s: str, size: float = 9.5,
+             bold: bool = False, rgb: tuple[float, float, float] = (0.08, 0.09, 0.11)) -> None:
+        if not s:
+            return
+        font = "/F2" if bold else "/F1"
+        r, g, b = rgb
+        # Baseline at top + size so normalized text_box_t top tracks 'top'.
+        y = self._y(top + size)
+        esc = pdf_escape(s)
+        self.ops.append(
+            f"q {r:.3f} {g:.3f} {b:.3f} rg BT {font} {size:.1f} Tf 1 0 0 1 {x:.1f} {y:.1f} Tm ({esc}) Tj ET Q"
+        )
+
+    def header_bar(self, top: float, form_title: str, subtitle: str, tax_year: int) -> float:
+        self.fill_rect(36, top, 540, 38, (0.12, 0.16, 0.22))
+        self.text(46, top + 6, form_title, size=12.5, bold=True, rgb=(0.98, 0.98, 0.98))
+        self.text(46, top + 22, subtitle, size=8.0, bold=False, rgb=(0.80, 0.84, 0.90))
+        self.text(520, top + 10, str(tax_year), size=15.0, bold=True, rgb=(0.98, 0.98, 0.98))
+        return top + 46
+
+    def box(self, x: float, top: float, w: float, h: float, label: str,
+            value: str = "", value_lines: list[str] | None = None,
+            value_bold: bool = True, value_size: float = 10.5) -> None:
+        """Draw a form box with label at top+4 and value(s) starting at top+18."""
+        self.stroke_rect(x, top, w, h)
+        self.text(x + 6, top + 4, label, size=7.2, bold=False, rgb=(0.28, 0.31, 0.36))
+        if value_lines:
+            cur = top + 18
+            for idx, line in enumerate(value_lines):
+                self.text(x + 6, cur, line, size=value_size if idx == 0 else 8.8,
+                          bold=(value_bold if idx == 0 else False))
+                cur += 12.5
+        elif value:
+            self.text(x + 6, top + 18, value, size=value_size, bold=value_bold)
+
+    def footer(self, note: str = "SYNTHETIC DEMO TAX STATEMENT -- FICTIONAL DATA -- NOT FOR FILING") -> None:
+        self.hline(36, 576, 756, lw=0.4, rgb=(0.72, 0.74, 0.78))
+        self.text(36, 762, note, size=7.5, bold=False, rgb=(0.45, 0.48, 0.52))
+
+    def stream_bytes(self) -> bytes:
+        return ("\n".join(self.ops) + "\n").encode("ascii")
+
+
+def build_pdf(pages: list[PageCanvas]) -> bytes:
+    """Assemble a valid PDF 1.4 file with Helvetica (/F1) and Helvetica-Bold (/F2)."""
+    objs: list[bytes] = []
+
+    def add_obj(payload: bytes) -> int:
+        objs.append(payload)
+        return len(objs)
+
+    f1_id = add_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    f2_id = add_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
+
+    # Reserve placeholder for Pages object (id 3) and Catalog (id 4).
+    pages_id = add_obj(b"")
+    catalog_id = add_obj(f"<< /Type /Catalog /Pages {pages_id} 0 R >>".encode("ascii"))
+
+    page_ids: list[int] = []
+    for canvas in pages:
+        stream = canvas.stream_bytes()
+        content_id = add_obj(
+            f"<< /Length {len(stream)} >>\nstream\n".encode("ascii") + stream + b"endstream"
+        )
+        page_dict = (
+            f"<< /Type /Page /Parent {pages_id} 0 R "
+            f"/MediaBox [0 0 {int(PAGE_W)} {int(PAGE_H)}] "
+            f"/Resources << /Font << /F1 {f1_id} 0 R /F2 {f2_id} 0 R >> >> "
+            f"/Contents {content_id} 0 R >>"
+        ).encode("ascii")
+        page_ids.append(add_obj(page_dict))
+
+    kids = " ".join(f"{pid} 0 R" for pid in page_ids)
+    objs[pages_id - 1] = f"<< /Type /Pages /Kids [ {kids} ] /Count {len(page_ids)} >>".encode("ascii")
+
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets: list[int] = [0]
+    for idx, payload in enumerate(objs, start=1):
+        offsets.append(len(out))
+        out.extend(f"{idx} 0 obj\n".encode("ascii"))
+        out.extend(payload)
+        out.extend(b"\nendobj\n")
+
+    xref_pos = len(out)
+    out.extend(f"xref\n0 {len(objs) + 1}\n".encode("ascii"))
+    out.extend(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+
+    out.extend(
+        f"trailer\n<< /Size {len(objs) + 1} /Root {catalog_id} 0 R >>\n"
+        f"startxref\n{xref_pos}\n%%EOF\n".encode("ascii")
+    )
+    return bytes(out)
+
+
+###### Per-form synthetic statement renderers
+# Box spacing keeps vertical row pitch >= 56 pt and horizontal column pitch >= 190 pt
+# so every box anchor unambiguously matches its own value in taks::pdf::doc_import.
+
+def draw_w2(c: PageCanvas, doc: dict[str, str], parsed: dict[str, Any]) -> None:
+    year = parsed["tax_year"]
+    owner = doc.get("owner", "taxpayer")
+    emp_name, emp_ssn, emp_addr = person_info(parsed, owner)
+    employer = doc.get("employer", "Example Employer LLC")
+    ein = fake_ein("w2:" + employer)
+
+    y = c.header_bar(36, "Form W-2  Wage and Tax Statement",
+                     "Copy B -- To Be Filed With Employee's FEDERAL Tax Return", year)
+
+    # Row 1: SSN / EIN
+    c.box(36, y, 260, 48, "a Employee's social security number", emp_ssn)
+    c.box(316, y, 260, 48, "b Employer identification number (EIN)", ein)
+    y += 58
+
+    # Row 2: Employer info (left) + Box 1 Wages (right)
+    c.box(36, y, 260, 74, "c Employer's name, address, and ZIP code",
+          value_lines=[employer, "100 Commerce Pkwy", "Raleigh, NC 27601"], value_size=9.8)
+    c.box(316, y, 260, 48, "1 Wages, tips, other compensation", fmt_money(doc.get("wages")))
+    y += 58
+
+    # Row 3: Box 2 Federal withheld (right)
+    c.box(316, y, 260, 48, "2 Federal income tax withheld", fmt_money(doc.get("fed_withheld")))
+    y += 58
+
+    # Row 4: Box 3 SS Wages (left) + Box 4 SS Tax Withheld (right)
+    c.box(36, y, 260, 48, "3 Social security wages",
+          fmt_money(doc.get("ss_wages")) if is_nonzero_money(doc.get("ss_wages")) else "")
+    c.box(316, y, 260, 48, "4 Social security tax withheld",
+          fmt_money(doc.get("ss_withheld")) if is_nonzero_money(doc.get("ss_withheld")) else "")
+    y += 58
+
+    # Row 5: Box 5 Medicare wages (left) + Box 6 Medicare tax withheld (right)
+    c.box(36, y, 260, 48, "5 Medicare wages and tips",
+          fmt_money(doc.get("medicare_wages")) if is_nonzero_money(doc.get("medicare_wages")) else "")
+    c.box(316, y, 260, 48, "6 Medicare tax withheld",
+          fmt_money(doc.get("medicare_withheld")) if is_nonzero_money(doc.get("medicare_withheld")) else "")
+    y += 58
+
+    # Row 6: Employee info (left) + Box 12a (right)
+    c.box(36, y, 260, 72, "e Employee's name, address, and ZIP code",
+          value_lines=[emp_name, emp_addr], value_size=9.5)
+    c.stroke_rect(316, y, 260, 72)
+    c.text(322, y + 4, "12a See instructions for box 12", size=7.2, rgb=(0.28, 0.31, 0.36))
+    if is_nonzero_money(doc.get("hsa_employer_contrib")):
+        c.text(326, y + 22, "W", size=10.5, bold=True)
+        c.text(364, y + 22, fmt_money(doc.get("hsa_employer_contrib")), size=10.5, bold=True)
+    y += 84
+
+    # Row 7: State withholding (Box 15 State / Box 16 State wages / Box 17 State income tax)
+    has_nc = is_nonzero_money(doc.get("nc_withheld"))
+    c.box(36, y, 110, 48, "15 State", "NC" if has_nc else "")
+    c.box(156, y, 140, 48, "16 State wages, tips, etc.",
+          fmt_money(doc.get("wages")) if has_nc else "")
+    c.box(316, y, 260, 48, "17 State income tax",
+          fmt_money(doc.get("nc_withheld")) if has_nc else "")
+
+    c.footer()
+
+
+def draw_1099_int_section(c: PageCanvas, doc: dict[str, str], parsed: dict[str, Any],
+                          top: float, compact: bool = False) -> float:
+    year = parsed["tax_year"]
+    payer = doc.get("payer", "Example Bank")
+    tp_name, tp_ssn, tp_addr = person_info(parsed, "taxpayer")
+
+    y = c.header_bar(top, "Form 1099-INT  Interest Income",
+                     "Copy B -- For Recipient (Substitute Statement)", year)
+
+    if compact:
+        c.box(36, y, 260, 50, "PAYER'S name and TIN",
+              value_lines=[payer, f"TIN: {fake_ein('int:' + payer)}"], value_size=9.5)
+        c.box(316, y, 260, 50, "1 Interest income", fmt_money(doc.get("taxable_interest")))
+        y += 58
+        c.box(36, y, 260, 50, "3 Interest on U.S. Savings Bonds and Treasury obligations",
+              fmt_money(doc.get("us_treasury_interest")) if is_nonzero_money(doc.get("us_treasury_interest")) else "")
+        c.box(316, y, 260, 50, "8 Tax-exempt interest",
+              fmt_money(doc.get("tax_exempt_interest")) if is_nonzero_money(doc.get("tax_exempt_interest")) else "")
+        return y + 58
+
+    c.box(36, y, 260, 70, "PAYER'S name, street address, city, state, and ZIP",
+          value_lines=[payer, "200 Financial Plaza, Raleigh, NC 27601", f"TIN: {fake_ein('int:' + payer)}"],
+          value_size=9.6)
+    c.box(316, y, 260, 48, "1 Interest income", fmt_money(doc.get("taxable_interest")))
+    y += 58
+
+    c.box(316, y, 260, 48, "2 Early withdrawal penalty",
+          fmt_money(doc.get("early_withdrawal_penalty")) if is_nonzero_money(doc.get("early_withdrawal_penalty")) else "")
+    y += 58
+
+    c.box(36, y, 260, 48, "3 Interest on U.S. Savings Bonds and Treasury obligations",
+          fmt_money(doc.get("us_treasury_interest")) if is_nonzero_money(doc.get("us_treasury_interest")) else "")
+    c.box(316, y, 260, 48, "4 Federal income tax withheld",
+          fmt_money(doc.get("fed_withheld")) if is_nonzero_money(doc.get("fed_withheld")) else "")
+    y += 58
+
+    c.box(36, y, 260, 48, "8 Tax-exempt interest",
+          fmt_money(doc.get("tax_exempt_interest")) if is_nonzero_money(doc.get("tax_exempt_interest")) else "")
+    c.box(316, y, 260, 48, "RECIPIENT'S name and TIN",
+          value_lines=[tp_name, f"TIN: {tp_ssn}"], value_size=9.0)
+    y += 58
+
+    if is_nonzero_money(doc.get("nc_withheld")):
+        c.box(36, y, 120, 48, "15 State", "NC")
+        c.box(316, y, 260, 48, "17 State tax withheld", fmt_money(doc.get("nc_withheld")))
+        y += 58
+
+    c.footer()
+    return y
+
+
+def draw_1099_div_section(c: PageCanvas, doc: dict[str, str], parsed: dict[str, Any],
+                          top: float, compact: bool = False) -> float:
+    year = parsed["tax_year"]
+    payer = doc.get("payer", "Example Funds")
+    tp_name, tp_ssn, _ = person_info(parsed, "taxpayer")
+
+    y = c.header_bar(top, "Form 1099-DIV  Dividends and Distributions",
+                     "Copy B -- For Recipient (Substitute Statement)", year)
+
+    c.box(36, y, 260, 52, "PAYER'S name and TIN",
+          value_lines=[payer, f"TIN: {fake_ein('div:' + payer)}"], value_size=9.5)
+    c.box(316, y, 260, 52, "1a Total ordinary dividends", fmt_money(doc.get("ordinary_dividends")))
+    y += 60
+
+    c.box(36, y, 260, 48, "1b Qualified dividends",
+          fmt_money(doc.get("qualified_dividends")) if is_nonzero_money(doc.get("qualified_dividends")) else "")
+    c.box(316, y, 260, 48, "2a Total capital gain distr.",
+          fmt_money(doc.get("cap_gain_dist")) if is_nonzero_money(doc.get("cap_gain_dist")) else "")
+    y += 56
+
+    c.box(36, y, 260, 48, "5 Section 199A dividends",
+          fmt_money(doc.get("section_199a_dividends")) if is_nonzero_money(doc.get("section_199a_dividends")) else "")
+    c.box(316, y, 260, 48, "7 Foreign tax paid",
+          fmt_money(doc.get("foreign_tax_paid")) if is_nonzero_money(doc.get("foreign_tax_paid")) else "")
+    y += 56
+
+    if not compact:
+        c.box(36, y, 260, 48, "4 Federal income tax withheld",
+              fmt_money(doc.get("fed_withheld")) if is_nonzero_money(doc.get("fed_withheld")) else "")
+        c.box(316, y, 260, 48, "RECIPIENT'S name and TIN",
+              value_lines=[tp_name, f"TIN: {tp_ssn}"], value_size=9.0)
+        y += 58
+        if is_nonzero_money(doc.get("nc_withheld")):
+            c.box(36, y, 120, 48, "14 State", "NC")
+            c.box(316, y, 260, 48, "16 State tax withheld", fmt_money(doc.get("nc_withheld")))
+            y += 58
+        c.footer()
+    return y
+
+
+def draw_1099_b_page(c: PageCanvas, lots: list[dict[str, str]], payer: str,
+                     parsed: dict[str, Any]) -> None:
+    year = parsed["tax_year"]
+    tp_name, tp_ssn, _ = person_info(parsed, "taxpayer")
+
+    y = c.header_bar(36, "Form 1099-B  Proceeds From Broker and Barter Exchange Transactions",
+                     f"Consolidated Brokerage Schedule -- {payer}  |  Recipient: {tp_name} ({tp_ssn})",
+                     year)
+
+    # Table header
+    c.fill_rect(36, y, 540, 24, (0.91, 0.93, 0.96))
+    c.stroke_rect(36, y, 540, 24)
+    c.text(42, y + 7, "1a Description of property", size=8.0, bold=True)
+    c.text(205, y + 7, "1b Acquired", size=8.0, bold=True)
+    c.text(275, y + 7, "1c Sold", size=8.0, bold=True)
+    c.text(345, y + 7, "1d Proceeds", size=8.0, bold=True)
+    c.text(425, y + 7, "1e Cost Basis", size=8.0, bold=True)
+    c.text(505, y + 7, "1g Wash Sale", size=8.0, bold=True)
+    y += 28
+
+    for lot in lots:
+        c.stroke_rect(36, y, 540, 26, lw=0.4)
+        c.text(42, y + 8, lot.get("description", "Security Lot"), size=8.8, bold=True)
+        c.text(205, y + 8, lot.get("acquired", ""), size=8.8)
+        c.text(275, y + 8, lot.get("sold", ""), size=8.8)
+        c.text(345, y + 8, fmt_money(lot.get("proceeds")), size=8.8)
+        c.text(425, y + 8, fmt_money(lot.get("cost_basis")), size=8.8)
+        if is_nonzero_money(lot.get("adjustment")):
+            c.text(505, y + 8, fmt_money(lot.get("adjustment")), size=8.8)
+        y += 28
+
+    c.text(42, y + 14, "Note: Basis reported to IRS (Form 8949 Box A / Box D). Code W indicates wash sale loss disallowed.",
+           size=8.0, rgb=(0.35, 0.38, 0.42))
+    c.footer()
+
+
+def draw_1099_r(c: PageCanvas, doc: dict[str, str], parsed: dict[str, Any]) -> None:
+    year = parsed["tax_year"]
+    payer = doc.get("payer", "Example Retirement Trust")
+    tp_name, tp_ssn, _ = person_info(parsed, "taxpayer")
+    is_ira = doc.get("plan_kind", "pension") == "ira"
+
+    y = c.header_bar(36, "Form 1099-R  Distributions From Pensions, Annuities, Retirement or IRAs",
+                     "Copy B -- Report This Income on Your Federal Tax Return", year)
+
+    c.box(36, y, 260, 68, "PAYER'S name, address, and TIN",
+          value_lines=[payer, "3200 Atlantic Ave, Raleigh, NC 27604", f"TIN: {fake_ein('r:' + payer)}"],
+          value_size=9.5)
+    c.box(316, y, 260, 48, "1 Gross distribution", fmt_money(doc.get("gross_distribution")))
+    y += 58
+
+    c.box(316, y, 260, 48, "2a Taxable amount", fmt_money(doc.get("taxable_amount")))
+    y += 58
+
+    c.box(36, y, 260, 48, "4 Federal income tax withheld",
+          fmt_money(doc.get("fed_withheld")) if is_nonzero_money(doc.get("fed_withheld")) else "")
+    c.box(316, y, 260, 48, "7 Distribution code(s)", doc.get("distribution_code", "7"))
+    y += 58
+
+    ira_label = "[X] IRA/SEP/SIMPLE" if is_ira else "[ ] IRA/SEP/SIMPLE (Pension / Annuity)"
+    c.box(36, y, 260, 48, "Plan classification", ira_label, value_size=9.2)
+    c.box(316, y, 260, 48, "RECIPIENT'S name and TIN",
+          value_lines=[tp_name, f"TIN: {tp_ssn}"], value_size=9.0)
+    y += 58
+
+    if is_nonzero_money(doc.get("nc_withheld")):
+        c.box(36, y, 120, 48, "15 State/Payer's state no.", "NC")
+        c.box(316, y, 260, 48, "14 State tax withheld", fmt_money(doc.get("nc_withheld")))
+
+    c.footer()
+
+
+def draw_ssa_1099(c: PageCanvas, doc: dict[str, str], parsed: dict[str, Any]) -> None:
+    year = parsed["tax_year"]
+    owner = doc.get("owner", "taxpayer")
+    name, ssn, addr = person_info(parsed, owner)
+
+    y = c.header_bar(36, "Form SSA-1099  Social Security Benefit Statement",
+                     "Social Security Administration -- For Tax Year Reporting", year)
+
+    c.box(36, y, 260, 62, "Box 1. Name", value_lines=[name, addr], value_size=9.8)
+    c.box(316, y, 260, 48, "Box 2. Beneficiary's Social Security Number", ssn)
+    y += 74
+
+    c.box(36, y, 260, 52, "Box 5. Net Benefits for " + str(year), fmt_money(doc.get("net_benefits")))
+    c.box(316, y, 260, 52, "Box 6. Voluntary Federal Income Tax Withheld",
+          fmt_money(doc.get("fed_withheld")) if is_nonzero_money(doc.get("fed_withheld")) else "")
+
+    c.footer()
+
+
+def draw_1099_nec(c: PageCanvas, doc: dict[str, str], parsed: dict[str, Any]) -> None:
+    year = parsed["tax_year"]
+    payer = doc.get("payer", "Example Platform LLC")
+    tp_name, tp_ssn, tp_addr = person_info(parsed, "taxpayer")
+
+    y = c.header_bar(36, "Form 1099-NEC  Nonemployee Compensation",
+                     "Copy B -- For Recipient", year)
+
+    c.box(36, y, 260, 68, "PAYER'S name, street address, and TIN",
+          value_lines=[payer, "500 Tryon St, Charlotte, NC 28202", f"TIN: {fake_ein('nec:' + payer)}"],
+          value_size=9.6)
+    c.box(316, y, 260, 48, "1 Nonemployee compensation", fmt_money(doc.get("nonemp_comp")))
+    y += 58
+
+    c.box(316, y, 260, 48, "4 Federal income tax withheld",
+          fmt_money(doc.get("fed_withheld")) if is_nonzero_money(doc.get("fed_withheld")) else "")
+    y += 58
+
+    c.box(36, y, 260, 60, "RECIPIENT'S name and address",
+          value_lines=[tp_name, tp_addr], value_size=9.2)
+    c.box(316, y, 260, 48, "RECIPIENT'S TIN", tp_ssn)
+    y += 72
+
+    if is_nonzero_money(doc.get("nc_withheld")):
+        c.box(36, y, 120, 48, "6 State/Payer's state no.", "NC")
+        c.box(316, y, 260, 48, "5 State tax withheld", fmt_money(doc.get("nc_withheld")))
+
+    c.footer()
+
+
+def draw_1099_g(c: PageCanvas, doc: dict[str, str], parsed: dict[str, Any]) -> None:
+    year = parsed["tax_year"]
+    payer = doc.get("payer", "NC Division of Employment Security")
+    tp_name, tp_ssn, tp_addr = person_info(parsed, "taxpayer")
+
+    y = c.header_bar(36, "Form 1099-G  Certain Government Payments",
+                     "Copy B -- For Recipient", year)
+
+    c.box(36, y, 260, 68, "PAYER'S name, address, and TIN",
+          value_lines=[payer, "700 Wade Ave, Raleigh, NC 27605", f"TIN: {fake_ein('g:' + payer)}"],
+          value_size=9.5)
+    c.box(316, y, 260, 48, "1 Unemployment compensation", fmt_money(doc.get("unemployment_comp")))
+    y += 58
+
+    c.box(316, y, 260, 48, "4 Federal income tax withheld",
+          fmt_money(doc.get("fed_withheld")) if is_nonzero_money(doc.get("fed_withheld")) else "")
+    y += 58
+
+    c.box(36, y, 260, 60, "RECIPIENT'S name and address",
+          value_lines=[tp_name, tp_addr], value_size=9.2)
+    c.box(316, y, 260, 48, "RECIPIENT'S TIN", tp_ssn)
+    y += 72
+
+    if is_nonzero_money(doc.get("nc_withheld")):
+        c.box(36, y, 120, 48, "10a State", "NC")
+        c.box(316, y, 260, 48, "11 State income tax withheld", fmt_money(doc.get("nc_withheld")))
+
+    c.footer()
+
+
+def draw_1098_e(c: PageCanvas, doc: dict[str, str], parsed: dict[str, Any]) -> None:
+    year = parsed["tax_year"]
+    lender = doc.get("lender", "Example Education Servicing")
+    tp_name, tp_ssn, tp_addr = person_info(parsed, "taxpayer")
+
+    y = c.header_bar(36, "Form 1098-E  Student Loan Interest Statement",
+                     "Copy B -- For Borrower", year)
+
+    c.box(36, y, 260, 68, "RECIPIENT'S/LENDER'S name, address, and TIN",
+          value_lines=[lender, "400 University Pkwy, Durham, NC 27707", f"TIN: {fake_ein('1098e:' + lender)}"],
+          value_size=9.5)
+    c.box(316, y, 260, 52, "1 Student loan interest received by lender",
+          fmt_money(doc.get("interest_paid")))
+    y += 80
+
+    c.box(36, y, 260, 60, "BORROWER'S name and address",
+          value_lines=[tp_name, tp_addr], value_size=9.2)
+    c.box(316, y, 260, 48, "BORROWER'S TIN", tp_ssn)
+
+    c.footer()
+
+
+def draw_3921(c: PageCanvas, doc: dict[str, str], parsed: dict[str, Any]) -> None:
+    year = parsed["tax_year"]
+    corp = doc.get("corporation", "Example Corp")
+    tp_name, tp_ssn, tp_addr = person_info(parsed, "taxpayer")
+
+    y = c.header_bar(36, "Form 3921  Exercise of an Incentive Stock Option Under Section 422(b)",
+                     "Copy B -- For Employee", year)
+
+    c.box(36, y, 260, 68, "TRANSFEROR'S name, street address, and TIN",
+          value_lines=[corp, "900 Silicon Way, Morrisville, NC 27560", f"TIN: {fake_ein('3921:' + corp)}"],
+          value_size=9.5)
+    c.box(316, y, 260, 48, "2 Date option exercised", doc.get("exercise_date", ""))
+    y += 58
+
+    c.box(316, y, 260, 48, "3 Exercise price per share", fmt_money(doc.get("exercise_price")))
+    y += 58
+
+    c.box(36, y, 260, 48, "4 Fair market value per share on exercise date",
+          fmt_money(doc.get("fmv_on_exercise")))
+    c.box(316, y, 260, 48, "5 Number of shares transferred", doc.get("shares", ""))
+    y += 64
+
+    c.box(36, y, 260, 60, "EMPLOYEE'S name and address",
+          value_lines=[tp_name, tp_addr], value_size=9.2)
+    c.box(316, y, 260, 48, "EMPLOYEE'S TIN", tp_ssn)
+
+    c.footer()
+
+
+def draw_k1(c: PageCanvas, doc: dict[str, str], parsed: dict[str, Any]) -> None:
+    year = parsed["tax_year"]
+    name = doc.get("name", "Example Partners LP")
+    kind = doc.get("entity_kind", "partnership")
+    ein = doc.get("ein", fake_ein("k1:" + name))
+    tp_name, tp_ssn, tp_addr = person_info(parsed, "taxpayer")
+
+    if kind == "s_corp":
+        title = "Schedule K-1 (Form 1120-S)  Shareholder's Share of Income"
+        entity_label = "Corporation's name, address, city, state, and ZIP code"
+        ein_label = "Corporation's employer identification number"
+    else:
+        title = "Schedule K-1 (Form 1065)  Partner's Share of Income"
+        entity_label = "Partnership's name, address, city, state, and ZIP code"
+        ein_label = "Partnership's employer identification number"
+
+    y = c.header_bar(36, title, "Department of the Treasury -- Internal Revenue Service", year)
+
+    c.box(36, y, 260, 48, ein_label, ein)
+    c.box(316, y, 260, 48, "1 Ordinary business income (loss)",
+          fmt_money(doc.get("ordinary_income")))
+    y += 60
+
+    c.box(36, y, 260, 68, entity_label,
+          value_lines=[name, "600 Elm St Suite 300, Greensboro, NC 27401"], value_size=9.6)
+    c.box(316, y, 260, 68, "Partner / Shareholder information",
+          value_lines=[tp_name, f"TIN: {tp_ssn}", tp_addr], value_size=9.0)
+
+    c.footer()
+
+
+###### Case generation driver
+
+def generate_case(case_dir: Path, out_dir: Path) -> list[Path]:
+    facts_path = case_dir / "complete.facts"
+    if not facts_path.is_file():
+        return []
+
+    parsed = parse_facts(facts_path)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Copy companion non-PDF files when writing to a separate --out tree.
+    if out_dir.resolve() != case_dir.resolve():
+        for fname in ("README.md", "starter.facts", "complete.facts"):
+            src = case_dir / fname
+            if src.is_file():
+                shutil.copy2(src, out_dir / fname)
+
+    docs = parsed["documents"]
+    written: list[Path] = []
+
+    # Bundle 1099-INT + 1099-DIV + 1099-B into one consolidated brokerage PDF when 1099-B is present.
+    int_docs = [d for k, d in docs if k == "f1099_int"]
+    div_docs = [d for k, d in docs if k == "f1099_div"]
+    b_docs = [d for k, d in docs if k == "f1099_b"]
+    consolidated = bool(b_docs) and (bool(int_docs) or bool(div_docs))
+
+    if consolidated:
+        pages: list[PageCanvas] = []
+        p1 = PageCanvas()
+        cur_y = 36.0
+        if int_docs:
+            cur_y = draw_1099_int_section(p1, int_docs[0], parsed, top=cur_y, compact=True)
+            cur_y += 28.0
+        if div_docs:
+            draw_1099_div_section(p1, div_docs[0], parsed, top=cur_y, compact=True)
+        p1.footer()
+        pages.append(p1)
+
+        p2 = PageCanvas()
+        broker = (div_docs[0].get("payer") if div_docs else None) or (
+            int_docs[0].get("payer") if int_docs else "Brokerage Services"
+        )
+        draw_1099_b_page(p2, b_docs, broker, parsed)
+        pages.append(p2)
+
+        pdf_path = out_dir / "brokerage_consolidated_1099.pdf"
+        pdf_path.write_bytes(build_pdf(pages))
+        written.append(pdf_path)
+
+    # Track counts per doc type for clean deterministic filenames.
+    counts: dict[str, int] = {}
+    for kind, _ in docs:
+        counts[kind] = counts.get(kind, 0) + 1
+
+    seen: dict[str, int] = {}
+    for kind, doc in docs:
+        if kind in ("dependent", "estimated_payment"):
+            continue
+        if consolidated and kind in ("f1099_int", "f1099_div", "f1099_b"):
+            continue
+
+        idx = seen.get(kind, 0) + 1
+        seen[kind] = idx
+        multi = counts[kind] > 1
+
+        c = PageCanvas()
+        if kind == "w2":
+            draw_w2(c, doc, parsed)
+            fname = f"w2_{doc.get('owner', str(idx))}.pdf" if multi else "w2.pdf"
+        elif kind == "f1099_int":
+            draw_1099_int_section(c, doc, parsed, top=36.0, compact=False)
+            fname = f"1099_int_{slugify(doc.get('payer', str(idx)))}.pdf" if multi else "1099_int.pdf"
+        elif kind == "f1099_div":
+            draw_1099_div_section(c, doc, parsed, top=36.0, compact=False)
+            fname = f"1099_div_{slugify(doc.get('payer', str(idx)))}.pdf" if multi else "1099_div.pdf"
+        elif kind == "f1099_b":
+            draw_1099_b_page(c, [doc], "Brokerage Services", parsed)
+            fname = f"1099_b_{idx}.pdf" if multi else "1099_b.pdf"
+        elif kind == "f1099_r":
+            draw_1099_r(c, doc, parsed)
+            fname = f"1099_r_{idx}.pdf" if multi else "1099_r.pdf"
+        elif kind == "ssa_1099":
+            draw_ssa_1099(c, doc, parsed)
+            fname = f"ssa_1099_{doc.get('owner', str(idx))}.pdf" if multi else "ssa_1099.pdf"
+        elif kind == "f1099_nec":
+            draw_1099_nec(c, doc, parsed)
+            fname = f"1099_nec_{slugify(doc.get('payer', str(idx)))}.pdf" if multi else "1099_nec.pdf"
+        elif kind == "f1099_g":
+            draw_1099_g(c, doc, parsed)
+            fname = f"1099_g_{idx}.pdf" if multi else "1099_g.pdf"
+        elif kind == "f1098_e":
+            draw_1098_e(c, doc, parsed)
+            fname = f"1098_e_{idx}.pdf" if multi else "1098_e.pdf"
+        elif kind == "f3921":
+            draw_3921(c, doc, parsed)
+            fname = f"form_3921_{idx}.pdf" if multi else "form_3921.pdf"
+        elif kind == "k1_entity":
+            draw_k1(c, doc, parsed)
+            fname = f"schedule_k1_{idx}.pdf" if multi else "schedule_k1.pdf"
+        else:
+            continue
+
+        pdf_path = out_dir / fname
+        pdf_path.write_bytes(build_pdf([c]))
+        written.append(pdf_path)
+
+    return written
+
+
+def clean_cases(cases: list[Path]) -> int:
+    removed = 0
+    for case_dir in cases:
+        for pdf in sorted(case_dir.glob("*.pdf")):
+            pdf.unlink()
+            removed += 1
+    return removed
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(
+        description="Generate synthetic tax statement PDFs for takspaks demo cases."
+    )
+    ap.add_argument("--case", action="append", default=[],
+                    help="Limit to specific case directory name(s) (repeatable)")
+    ap.add_argument("--out", type=Path, default=None,
+                    help="Write case folders (facts + README + PDFs) to an external output directory")
+    ap.add_argument("--clean", action="store_true",
+                    help="Remove generated *.pdf files from examples/cases/*/")
+    args = ap.parse_args(argv)
+
+    if not CASES_ROOT.is_dir():
+        print(f"make-demo-cases: cases directory not found: {CASES_ROOT}", file=sys.stderr)
+        return 1
+
+    all_cases = sorted(p for p in CASES_ROOT.iterdir() if p.is_dir() and (p / "complete.facts").is_file())
+    if args.case:
+        wanted = set(args.case)
+        cases = [p for p in all_cases if p.name in wanted]
+        missing = wanted - {p.name for p in cases}
+        if missing:
+            print(f"make-demo-cases: unknown case(s): {', '.join(sorted(missing))}", file=sys.stderr)
+            return 1
+    else:
+        cases = all_cases
+
+    if args.clean:
+        n = clean_cases(cases)
+        print(f"Removed {n} generated PDF(s) from {len(cases)} case(s).")
+        return 0
+
+    total_pdfs = 0
+    for case_dir in cases:
+        target_dir = (args.out / case_dir.name) if args.out else case_dir
+        pdfs = generate_case(case_dir, target_dir)
+        total_pdfs += len(pdfs)
+        names = ", ".join(p.name for p in pdfs)
+        print(f"{case_dir.name}: {len(pdfs)} PDF(s) -> {names}")
+
+    if args.out and (CASES_ROOT / "README.md").is_file():
+        args.out.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(CASES_ROOT / "README.md", args.out / "README.md")
+
+    dest = str(args.out) if args.out else str(CASES_ROOT)
+    print(f"Generated {total_pdfs} synthetic PDF(s) across {len(cases)} case(s) in {dest}.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

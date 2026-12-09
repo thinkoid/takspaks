@@ -1,0 +1,26 @@
+# Synthetic 2025 demo case: Hospitality line cook (starter profile).
+# Open this file, then Import PDF -> select all *.pdf in this folder.
+# All identifiers are fictional (SSN uses invalid 000 area range).
+
+tax_year 2025;
+
+record taxpayer {
+    status                = single;
+    dob                   = 1996-09-22;
+    first_name            = "Mateo";
+    middle_initial        = "R";
+    last_name             = "Vega";
+    ssn                   = "000-00-1002";
+    address               = "318 Oakwood Ave";
+    city                  = "Durham";
+    state                 = "NC";
+    zip                   = "27701";
+    nc_county             = "Durham";
+    nc_full_year_resident = true;
+    digital_assets        = false;
+}
+
+record sched1a {
+    qualified_tips_w2     = $6_400.00;
+    qualified_overtime_w2 = $3_200.00;
+}

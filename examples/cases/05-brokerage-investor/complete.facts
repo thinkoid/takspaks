@@ -1,0 +1,93 @@
+# Synthetic 2025 demo case: High-earner investor with ISO exercise (complete reference).
+# Source of truth for tools/make-demo-cases PDF generation.
+# All identifiers are fictional (SSNs use invalid 000 area range).
+
+tax_year 2025;
+
+record taxpayer {
+    status                = mfj;
+    dob                   = 1981-07-30;
+    first_name            = "Priya";
+    middle_initial        = "S";
+    last_name             = "Nair";
+    ssn                   = "000-00-1006";
+    address               = "880 Cedar Ridge Rd";
+    city                  = "Chapel Hill";
+    state                 = "NC";
+    zip                   = "27514";
+    nc_county             = "Orange";
+    nc_full_year_resident = true;
+    digital_assets        = false;
+}
+
+record spouse {
+    dob                   = 1980-12-09;
+    first_name            = "Samuel";
+    middle_initial        = "H";
+    last_name             = "Cho";
+    ssn                   = "000-00-1007";
+    nc_full_year_resident = true;
+}
+
+document w2 {
+    employer          = "Neuse River Semiconductor Inc";
+    owner             = taxpayer;
+    wages             = $275_000.00;
+    fed_withheld      = $56_500.00;
+    ss_wages          = $176_100.00;
+    ss_withheld       = $10_918.20;
+    medicare_wages    = $275_000.00;
+    medicare_withheld = $4_662.50;
+    nc_withheld       = $11_200.00;
+}
+
+document f1099_int {
+    payer                = "Tar Heel Brokerage Services";
+    taxable_interest     = $4_850.00;
+    us_treasury_interest = $1_600.00;
+}
+
+document f1099_div {
+    payer               = "Tar Heel Brokerage Services";
+    ordinary_dividends  = $14_200.00;
+    qualified_dividends = $12_400.00;
+    cap_gain_dist       = $1_800.00;
+    foreign_tax_paid    = $480.00;
+}
+
+document f1099_b {
+    description    = "200 sh ACME Tech ETF";
+    acquired       = 2022-03-14;
+    sold           = 2025-08-20;
+    proceeds       = $28_400.00;
+    cost_basis     = $19_200.00;
+    basis_reported = true;
+}
+
+document f1099_b {
+    description    = "100 sh Piedmont Bio Corp";
+    acquired       = 2025-01-10;
+    sold           = 2025-06-18;
+    proceeds       = $11_600.00;
+    cost_basis     = $9_100.00;
+    basis_reported = true;
+}
+
+document f1099_b {
+    description     = "50 sh Carolina Cloud Inc";
+    acquired        = 2025-02-04;
+    sold            = 2025-04-09;
+    proceeds        = $4_200.00;
+    cost_basis      = $5_000.00;
+    basis_reported  = true;
+    adjustment_code = "W";
+    adjustment      = $450.00;
+}
+
+document f3921 {
+    corporation     = "Neuse River Semiconductor Inc";
+    exercise_date   = 2025-05-15;
+    exercise_price  = $18.00;
+    fmv_on_exercise = $62.00;
+    shares          = 1500;
+}

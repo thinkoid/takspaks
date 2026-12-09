@@ -1,5 +1,6 @@
 cache/
 dist/
+examples/cases/*/*.pdf
 *.takspak
 *.key
 *.pem

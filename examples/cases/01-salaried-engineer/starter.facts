@@ -1,0 +1,22 @@
+# Synthetic 2025 demo case: Salaried NC engineer (starter profile).
+# Open this file, then Import PDF -> select all *.pdf in this folder.
+# All identifiers are fictional (SSN uses invalid 000 area range).
+
+tax_year 2025;
+
+record taxpayer {
+    status                = single;
+    dob                   = 1988-06-15;
+    first_name            = "Jordan";
+    middle_initial        = "A";
+    last_name             = "Mercer";
+    ssn                   = "000-00-1001";
+    address               = "742 Pinecrest Way";
+    apt                   = "4B";
+    city                  = "Raleigh";
+    state                 = "NC";
+    zip                   = "27601";
+    nc_county             = "Wake";
+    nc_full_year_resident = true;
+    digital_assets        = false;
+}

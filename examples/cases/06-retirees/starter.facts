@@ -1,0 +1,30 @@
+# Synthetic 2025 demo case: Retired NC couple 65+ (starter profile).
+# Open this file, then Import PDF -> select all *.pdf in this folder.
+# All identifiers are fictional (SSNs use invalid 000 area range).
+
+tax_year 2025;
+
+record taxpayer {
+    status                = mfj;
+    dob                   = 1957-04-08;
+    first_name            = "Arthur";
+    middle_initial        = "W";
+    last_name             = "Holloway";
+    ssn                   = "000-00-1008";
+    address               = "210 Magnolia Ln";
+    city                  = "Asheville";
+    state                 = "NC";
+    zip                   = "28801";
+    nc_county             = "Buncombe";
+    nc_full_year_resident = true;
+    digital_assets        = false;
+}
+
+record spouse {
+    dob                   = 1958-10-19;
+    first_name            = "Beatrice";
+    middle_initial        = "L";
+    last_name             = "Holloway";
+    ssn                   = "000-00-1009";
+    nc_full_year_resident = true;
+}

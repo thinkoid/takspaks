@@ -1,0 +1,44 @@
+# Synthetic 2025 demo case: Hospitality line cook (complete reference).
+# Source of truth for tools/make-demo-cases PDF generation.
+# All identifiers are fictional (SSN uses invalid 000 area range).
+
+tax_year 2025;
+
+record taxpayer {
+    status                = single;
+    dob                   = 1996-09-22;
+    first_name            = "Mateo";
+    middle_initial        = "R";
+    last_name             = "Vega";
+    ssn                   = "000-00-1002";
+    address               = "318 Oakwood Ave";
+    city                  = "Durham";
+    state                 = "NC";
+    zip                   = "27701";
+    nc_county             = "Durham";
+    nc_full_year_resident = true;
+    digital_assets        = false;
+}
+
+record sched1a {
+    qualified_tips_w2     = $6_400.00;
+    qualified_overtime_w2 = $3_200.00;
+}
+
+document w2 {
+    employer          = "Bull City Bistro Group LLC";
+    wages             = $44_800.00;
+    fed_withheld      = $3_600.00;
+    ss_wages          = $44_800.00;
+    ss_withheld       = $2_777.60;
+    medicare_wages    = $44_800.00;
+    medicare_withheld = $649.60;
+    nc_withheld       = $1_520.00;
+}
+
+document f1099_g {
+    payer             = "NC Division of Employment Security";
+    unemployment_comp = $2_450.00;
+    fed_withheld      = $245.00;
+    nc_withheld       = $104.00;
+}

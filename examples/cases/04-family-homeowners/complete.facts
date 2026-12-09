@@ -1,0 +1,97 @@
+# Synthetic 2025 demo case: Married NC homeowners with 2 children & HSA (complete reference).
+# Source of truth for tools/make-demo-cases PDF generation.
+# All identifiers are fictional (SSNs use invalid 000 area range).
+
+tax_year 2025;
+
+record taxpayer {
+    status                = mfj;
+    dob                   = 1984-03-18;
+    first_name            = "Elena";
+    middle_initial        = "M";
+    last_name             = "Vance";
+    ssn                   = "000-00-1004";
+    address               = "415 Dogwood Trail";
+    city                  = "Cary";
+    state                 = "NC";
+    zip                   = "27513";
+    nc_county             = "Wake";
+    nc_full_year_resident = true;
+    digital_assets        = false;
+}
+
+record spouse {
+    dob                   = 1983-11-04;
+    first_name            = "David";
+    middle_initial        = "T";
+    last_name             = "Vance";
+    ssn                   = "000-00-1005";
+    nc_full_year_resident = true;
+}
+
+document dependent {
+    first_name   = "Maya";
+    last_name    = "Vance";
+    ssn          = "000-00-1041";
+    relationship = "Daughter";
+    dob          = 2014-05-12;
+}
+
+document dependent {
+    first_name   = "Noah";
+    last_name    = "Vance";
+    ssn          = "000-00-1042";
+    relationship = "Son";
+    dob          = 2018-08-29;
+}
+
+record hsa {
+    coverage                   = family;
+    months_eligible            = 12;
+    direct_contributions       = $3_500.00;
+    distributions              = $1_200.00;
+    qualified_medical_expenses = $1_200.00;
+}
+
+record itemized {
+    mortgage_interest_1098 = $18_400.00;
+    real_estate_tax        = $6_200.00;
+    charity_cash           = $7_500.00;
+}
+
+document w2 {
+    employer             = "Research Triangle Biotech Corp";
+    owner                = taxpayer;
+    wages                = $76_000.00;
+    fed_withheld         = $6_800.00;
+    ss_wages             = $76_000.00;
+    ss_withheld          = $4_712.00;
+    medicare_wages       = $76_000.00;
+    medicare_withheld    = $1_102.00;
+    hsa_employer_contrib = $2_000.00;
+    nc_withheld          = $2_650.00;
+}
+
+document w2 {
+    employer          = "Wake County Regional Medical";
+    owner             = spouse;
+    wages             = $54_000.00;
+    fed_withheld      = $4_200.00;
+    ss_wages          = $54_000.00;
+    ss_withheld       = $3_348.00;
+    medicare_wages    = $54_000.00;
+    medicare_withheld = $783.00;
+    nc_withheld       = $1_850.00;
+}
+
+document f1099_int {
+    payer            = "First Piedmont Savings Bank";
+    taxable_interest = $2_180.00;
+}
+
+document f1099_div {
+    payer               = "Blue Ridge Index Funds";
+    ordinary_dividends  = $3_400.00;
+    qualified_dividends = $2_900.00;
+    cap_gain_dist       = $450.00;
+}
